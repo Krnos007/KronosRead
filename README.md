@@ -53,6 +53,14 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Búsqueda por título, filtros por EPUB/PDF/TXT y orden por fecha de importación.
 - Tocar un libro abre directamente el lector.
 
+## Biblioteca inteligente (v0.10.0)
+
+- Favoritos persistentes por libro.
+- Estados de lectura: Pendiente, Leyendo y Terminado.
+- Colecciones personalizadas con filtros por colección.
+- Organización contextual de cada libro sin saturar la pantalla principal.
+- Migración Room 1→2 que conserva la biblioteca existente.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -74,7 +82,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.9.0
+- Versión Android: 0.10.0
 
 ## Licencia
 
