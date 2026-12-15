@@ -61,6 +61,12 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Organización contextual de cada libro sin saturar la pantalla principal.
 - Migración Room 1→2 que conserva la biblioteca existente.
 
+## Vistas de biblioteca (v0.11.0)
+
+- Alternancia entre listado compacto y cuadrícula de dos columnas.
+- Acciones de favorito y organización disponibles en ambas vistas.
+- Cambio de vista sin modificar libros, colecciones ni progreso.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -82,7 +88,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.10.0
+- Versión Android: 0.11.0
 
 ## Licencia
 
