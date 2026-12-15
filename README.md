@@ -67,6 +67,13 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Acciones de favorito y organización disponibles en ambas vistas.
 - Cambio de vista sin modificar libros, colecciones ni progreso.
 
+## Lector enfocado (v0.12.0)
+
+- La página del libro ocupa el espacio principal.
+- Herramientas avanzadas y marcadores se mantienen plegados inicialmente y se muestran bajo demanda.
+- Acceso rápido a biblioteca, guardar progreso y crear marcador.
+- Interlineado ampliado y ajustado al tamaño de letra.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -88,7 +95,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.11.0
+- Versión Android: 0.12.0
 
 ## Licencia
 
