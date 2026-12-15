@@ -1,0 +1,85 @@
+
+name: Import KronosRead source ZIP
+
+on:
+  push:
+    paths:
+      - "*.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kronosread-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find and extract ZIP
+        id: extract
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          shopt -s nullglob
+          zips=( *.zip )
+
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "No ZIP found."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mkdir -p /tmp/kronosread-import
+
+          for zip in "${zips[@]}"; do
+            echo "Extracting: $zip"
+
+            python3 - "$zip" /tmp/kronosread-import <<'PY'
+          import sys, zipfile, pathlib
+
+          archive = pathlib.Path(sys.argv[1])
+          destination = pathlib.Path(sys.argv[2]).resolve()
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  target = (destination / item.filename).resolve()
+                  if target != destination and destination not in target.parents:
+                      raise SystemExit("Unsafe ZIP path detected")
+              z.extractall(destination)
+          PY
+
+            rm -- "$zip"
+          done
+
+          rsync -a /tmp/kronosread-import/ . \
+            --exclude='.git/' \
+            --exclude='.github/workflows/import-zip.yml'
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Commit imported project
+        if: steps.extract.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Update KronosRead from source ZIP"
+            git push
+          fi
+
+      - name: Build Android APK
+        if: steps.extract.outputs.changed == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
