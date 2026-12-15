@@ -31,6 +31,7 @@ KronosRead es un lector Android gratuito y offline-first.
 - Restauración del texto original y guardado del resultado como una copia TXT separada; el archivo fuente nunca se sobrescribe.
 - Modo inmersivo de lectura: oculta barras del sistema y herramientas hasta salir del modo.
 - Progreso de lectura PDF guardado por página y restaurado al volver al documento.
+- Metadatos editables de biblioteca: título y autor opcional, con migración Room sin perder datos.
 - Marcadores PDF que saltan directamente a la página guardada.
 - Navegación por capítulos EPUB también disponible al abrir libros desde la cuadrícula.
 - Filtro de luz cálida ajustable, persistente y superpuesto al área de lectura (incluido PDF).
@@ -46,6 +47,11 @@ KronosRead es un lector Android gratuito y offline-first.
 
 - En PDF se guarda la página actual, se restaura al volver a abrir el documento y los marcadores apuntan a páginas.
 - La navegación por capítulos EPUB se conserva tanto en la vista de lista como en la cuadrícula.
+
+## Metadatos de biblioteca (v0.23.0)
+
+- Cada libro admite título y autor editables desde el menú de la tarjeta.
+- Los metadatos se guardan localmente en Room. Editarlos no modifica el archivo importado ni altera su contenido.
 
 ## Limitaciones conocidas
 
