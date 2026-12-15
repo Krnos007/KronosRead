@@ -91,6 +91,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var collectionFilter by remember { mutableStateOf("Todas") }
     var editingBook by remember { mutableStateOf<DocumentEntity?>(null) }
     var editCollection by remember { mutableStateOf("") }
+    var editingMetadataBook by remember { mutableStateOf<DocumentEntity?>(null) }
+    var editBookTitle by remember { mutableStateOf("") }
+    var editBookAuthor by remember { mutableStateOf("") }
     var sortMode by remember { mutableStateOf("Última lectura") }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var gridMode by remember { mutableStateOf(false) }
@@ -514,7 +517,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
-                                        onCollection = { editingBook = book; editCollection = book.collectionName }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
+                                        onCollection = { editingBook = book; editCollection = book.collectionName },
+                                        onEditMetadata = { editingMetadataBook = book; editBookTitle = book.title; editBookAuthor = book.author }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
                                 }
                             }
                         } else {
@@ -550,7 +554,30 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.22.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.23.0", style = MaterialTheme.typography.labelSmall)
+                        if (editingMetadataBook != null) {
+                            AlertDialog(
+                                onDismissRequest = { editingMetadataBook = null },
+                                title = { Text("Datos del libro") },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(value = editBookTitle, onValueChange = { editBookTitle = it }, singleLine = true, label = { Text("Título") })
+                                        OutlinedTextField(value = editBookAuthor, onValueChange = { editBookAuthor = it }, singleLine = true, label = { Text("Autor (opcional)") })
+                                        Text("Estos datos solo cambian cómo aparece el libro en tu biblioteca; el archivo original no se modifica.", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        val book = editingMetadataBook
+                                        if (book != null && editBookTitle.isNotBlank()) scope.launch {
+                                            dao.updateDocument(book.copy(title = editBookTitle.trim(), author = editBookAuthor.trim()))
+                                        }
+                                        editingMetadataBook = null
+                                    }) { Text("Guardar") }
+                                },
+                                dismissButton = { TextButton(onClick = { editingMetadataBook = null }) { Text("Cancelar") } }
+                            )
+                        }
                         if (editingBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingBook = null },
@@ -895,12 +922,13 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
 }
 
 @Composable
-private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite: () -> Unit, onStatus: (String) -> Unit, onCollection: () -> Unit, onRemove: () -> Unit) {
+private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite: () -> Unit, onStatus: (String) -> Unit, onCollection: () -> Unit, onEditMetadata: () -> Unit, onRemove: () -> Unit) {
     var menuOpen by remember(book.id) { mutableStateOf(false) }
     var confirmDelete by remember(book.id) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 3)
+            if (book.author.isNotBlank()) Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
                 Text(book.localPath.substringAfterLast('.', "archivo").uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
@@ -914,6 +942,7 @@ private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite
                         listOf("Pendiente", "Leyendo", "Terminado").forEach { status ->
                             DropdownMenuItem(text = { Text(status) }, onClick = { menuOpen = false; onStatus(status) })
                         }
+                        DropdownMenuItem(text = { Text("Editar título y autor…") }, onClick = { menuOpen = false; onEditMetadata() })
                         DropdownMenuItem(text = { Text("Asignar colección…") }, onClick = { menuOpen = false; onCollection() })
                         DropdownMenuItem(text = { Text("Eliminar de biblioteca") }, onClick = { menuOpen = false; confirmDelete = true })
                     }
