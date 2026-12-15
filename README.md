@@ -29,7 +29,15 @@ KronosRead es un lector Android gratuito y offline-first.
 - Limpieza básica de ruido web, restos HTML, líneas promocionales comunes y espacios repetidos.
 - Sustitución global mediante expresiones regulares, con opción de ignorar mayúsculas/minúsculas y vista previa del número de coincidencias.
 - Restauración del texto original y guardado del resultado como una copia TXT separada; el archivo fuente nunca se sobrescribe.
+- Modo inmersivo de lectura: oculta barras del sistema y herramientas hasta salir del modo.
+- Filtro de luz cálida ajustable, persistente y superpuesto al área de lectura (incluido PDF).
+- Temporizador de sueño para detener automáticamente la lectura en voz alta.
 - GitHub Actions para generar el APK debug `KronosRead-debug`.
+
+## Mejoras de lectura (v0.21.0)
+
+- El modo inmersivo oculta las barras del sistema y simplifica la interfaz mientras lees; el botón «Salir inmersivo» restaura la vista normal.
+- La luz cálida se ajusta desde Herramientas y conserva el nivel elegido entre sesiones. Es una superposición visual de la aplicación, no modifica el filtro de color global del sistema ni otras aplicaciones.
 
 ## Limitaciones conocidas
 
