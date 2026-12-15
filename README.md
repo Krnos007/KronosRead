@@ -125,6 +125,12 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - «Agregar en segundo plano» copia el archivo a la biblioteca privada, guarda su registro en Room y cierra la actividad para regresar a la aplicación anterior sin entrar al lector.
 - Si la importación falla, se muestra el error y la actividad permanece disponible para corregirlo.
 
+## Navegación por capítulos EPUB (v0.19.0)
+
+- Extrae títulos de encabezados y metadatos de cada capítulo siguiendo el orden EPUB spine.
+- Muestra un menú de capítulos en el lector para saltar directamente a su inicio.
+- Los EPUB siguen siendo texto extraído; no se incorpora aún un motor de maquetación CSS.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF/DOCX, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -146,7 +152,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.18.2
+- Versión Android: 0.19.0
 
 ## Licencia
 
