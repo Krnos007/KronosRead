@@ -692,7 +692,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             }) { Text("Guardar progreso") }
                             Button(onClick = {
                                 selected?.let { book -> scope.launch {
-                                    val isPdf = book.localPath.substringAfterLast('.', "").equals("pdf", ignoreCase = true)
+                                    val isPdf = pdfUseVisualReader
                                     dao.insertBookmark(BookmarkEntity(UUID.randomUUID().toString(), book.id,
                                         if (isPdf) pdfCurrentPage else scrollState.value,
                                         "Marcador ${bookmarks.size + 1}", System.currentTimeMillis()))
