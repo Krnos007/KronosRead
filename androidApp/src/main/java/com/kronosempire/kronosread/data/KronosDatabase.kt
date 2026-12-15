@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "documents")
-data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long, @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false, @ColumnInfo(defaultValue = "''") val collectionName: String = "", @ColumnInfo(defaultValue = "'Pendiente'") val readingStatus: String = "Pendiente")
+data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long, @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false, @ColumnInfo(defaultValue = "''") val collectionName: String = "", @ColumnInfo(defaultValue = "'Pendiente'") val readingStatus: String = "Pendiente", @ColumnInfo(defaultValue = "0") val lastOpenedAt: Long = 0L)
 
 @Entity(tableName = "reading_progress")
 data class ReadingProgressEntity(@PrimaryKey val documentId: String, val position: Int, val updatedAt: Long)
@@ -26,6 +26,15 @@ interface KronosReadDao {
     @Update
     suspend fun updateDocument(document: DocumentEntity)
 
+    @Query("DELETE FROM documents WHERE id = :documentId")
+    suspend fun deleteDocument(documentId: String)
+
+    @Query("DELETE FROM reading_progress WHERE documentId = :documentId")
+    suspend fun deleteProgress(documentId: String)
+
+    @Query("DELETE FROM bookmarks WHERE documentId = :documentId")
+    suspend fun deleteBookmarks(documentId: String)
+
     @Query("SELECT * FROM reading_progress WHERE documentId = :documentId LIMIT 1")
     suspend fun getProgress(documentId: String): ReadingProgressEntity?
 
@@ -42,7 +51,7 @@ interface KronosReadDao {
     suspend fun deleteBookmark(bookmarkId: String)
 }
 
-@Database(entities = [DocumentEntity::class, ReadingProgressEntity::class, BookmarkEntity::class], version = 2, exportSchema = false)
+@Database(entities = [DocumentEntity::class, ReadingProgressEntity::class, BookmarkEntity::class], version = 3, exportSchema = false)
 abstract class KronosReadDatabase : RoomDatabase() {
     abstract fun kronosReadDao(): KronosReadDao
 
@@ -55,11 +64,17 @@ abstract class KronosReadDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE documents ADD COLUMN lastOpenedAt INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile private var INSTANCE: KronosReadDatabase? = null
         fun getInstance(context: Context): KronosReadDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(context.applicationContext, KronosReadDatabase::class.java, "kronosread.db")
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build().also { INSTANCE = it }
             }
     }
