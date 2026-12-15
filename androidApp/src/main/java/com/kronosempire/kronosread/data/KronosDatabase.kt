@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "documents")
-data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long, val isFavorite: Boolean = false, val collectionName: String = "", val readingStatus: String = "Pendiente")
+data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long, @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false, @ColumnInfo(defaultValue = "''") val collectionName: String = "", @ColumnInfo(defaultValue = "'Pendiente'") val readingStatus: String = "Pendiente")
 
 @Entity(tableName = "reading_progress")
 data class ReadingProgressEntity(@PrimaryKey val documentId: String, val position: Int, val updatedAt: Long)
