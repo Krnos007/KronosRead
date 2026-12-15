@@ -114,21 +114,21 @@ object EpubTextExtractor {
 
     private fun cleanHtml(source: String): String {
         val withoutHidden = source
-            .replace(Regex("(?is)<(script|style|head)[^>]*>.*?</\\\\1>"), " ")
-            .replace(Regex("(?i)<br\\\\s*/?>|</(p|div|h[1-6]|li|tr|section|article)>"), "\\n")
+            .replace(Regex("(?is)<(script|style|head)[^>]*>.*?</\\1>"), " ")
+            .replace(Regex("(?i)<br\\s*/?>|</(p|div|h[1-6]|li|tr|section|article)>"), "\n")
             .replace(Regex("(?s)<[^>]+>"), " ")
         return decodeEntities(withoutHidden)
-            .replace(Regex("[\\\\t\\\\x0B\\\\f\\\\r ]+"), " ")
-            .replace(Regex(" *\\\\n *"), "\\n")
-            .replace(Regex("\\\\n{3,}"), "\\n\\n")
+            .replace(Regex("[\\t\\x0B\\f\\r ]+"), " ")
+            .replace(Regex(" *\\n *"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
     }
 
     private fun decodeEntities(text: String): String = text
         .replace("&nbsp;", " ").replace("&amp;", "&")
         .replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&quot;", "\\\"").replace("&#39;", "'")
-        .replace(Regex("&#(\\\\d+);")) { match ->
+        .replace("&quot;", "\"").replace("&#39;", "'")
+        .replace(Regex("&#(\\d+);")) { match ->
             match.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: match.value
         }
 }
