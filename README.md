@@ -100,6 +100,13 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Alineación izquierda, justificada o centrada.
 - Preferencias tipográficas persistentes entre sesiones.
 
+## EPUB con orden de lectura correcto (v0.16.0)
+
+- Lee `META-INF/container.xml` y el documento OPF.
+- Recorre los capítulos XHTML/HTML siguiendo el orden declarado en el spine del EPUB.
+- Usa orden alfabético de archivos como alternativa para EPUB sin estructura OPF legible.
+- Mantiene el archivo original intacto. Sigue siendo un lector de texto extraído, no un renderizador CSS completo.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -121,7 +128,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.15.0
+- Versión Android: 0.16.0
 
 ## Licencia
 
