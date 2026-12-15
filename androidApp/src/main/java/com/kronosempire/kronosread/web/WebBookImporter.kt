@@ -33,7 +33,7 @@ internal class WebBookImporter {
             }
             onProgress("Descargando ${index + 1}/${urls.size}: $url")
             val document = Jsoup.connect(url)
-                .userAgent("KronosRead/0.6.0 (Android reader)")
+                .userAgent("KronosRead/0.7.0 (Android reader)")
                 .timeout(20_000)
                 .maxBodySize(5 * 1024 * 1024)
                 .followRedirects(true)

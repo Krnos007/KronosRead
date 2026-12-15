@@ -5,7 +5,7 @@ Por **Kronos Empire**.
 
 KronosRead es un lector Android gratuito y offline-first.
 
-## Incluido en v0.6.0 (en desarrollo)
+## Incluido en v0.7.0 (en desarrollo)
 
 - Proyecto Gradle con `androidApp` y `kronosread-shared`.
 - Importación y lectura local de archivos TXT.
@@ -25,13 +25,17 @@ KronosRead es un lector Android gratuito y offline-first.
 - Texto dividido en fragmentos para procesar libros largos sin superar límites habituales por solicitud.
 - Importador web por lotes: hasta 50 URLs de capítulos, selector CSS configurable, peticiones secuenciales con espera de 1,2 segundos y límites de tamaño/tiempo por página.
 - Exportación del contenido extraído a un EPUB 3 con índice de capítulos, añadido automáticamente a la biblioteca local.
+- Limpieza básica de ruido web, restos HTML, líneas promocionales comunes y espacios repetidos.
+- Sustitución global mediante expresiones regulares, con opción de ignorar mayúsculas/minúsculas y vista previa del número de coincidencias.
+- Restauración del texto original y guardado del resultado como una copia TXT separada; el archivo fuente nunca se sobrescribe.
 - GitHub Actions para generar el APK debug `KronosRead-debug`.
 
 ## Limitaciones conocidas
 
 - EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
 - Visor PDF offline con `PdfRenderer`: renderizado de páginas y navegación anterior/siguiente. No incluye OCR, selección de texto ni anotación PDF.
-- DOC/DOCX, selectores XPath, reanudación persistente de lotes, reglas VIP/bloqueados configurables, motores de limpieza y filtros contextuales aún no están incluidos.
+- DOC/DOCX, selectores XPath, reanudación persistente de lotes, reglas VIP/bloqueados configurables y filtros contextuales aún no están incluidos.
+- La limpieza v0.7 es un conjunto básico de reglas; no ofrece todavía un pipeline configurable por etapas, categorías contextuales ni reglas persistentes por libro.
 - La traducción opera sobre texto extraído TXT/EPUB; no traduce páginas PDF. La primera descarga del modelo requiere conexión y disponibilidad de Google Play services. No incluye detección automática ni traducción bilingüe sincronizada.
 - La voz usa los motores y paquetes de voz disponibles en Android. No se incluye un modelo neuronal propio ni se garantiza que el paquete de voz instalado funcione completamente offline; hay que comprobar los datos de voz en Ajustes de texto a voz del dispositivo.
 - Pausa/reanudación depende de los eventos de posición que reporte el motor TTS y puede reanudar desde una posición aproximada.
@@ -63,7 +67,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.6.0
+- Versión Android: 0.7.0
 
 ## Licencia
 

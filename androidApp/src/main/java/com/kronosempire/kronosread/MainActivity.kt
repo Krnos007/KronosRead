@@ -22,6 +22,7 @@ import com.kronosempire.kronosread.data.*
 import com.kronosempire.kronosread.translation.CachedTranslationProvider
 import com.kronosempire.kronosread.speech.AndroidSpeechController
 import com.kronosempire.kronosread.web.WebBookImporter
+import com.kronosempire.kronosread.processing.TextProcessingEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -78,6 +79,14 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var speechRate by remember { mutableFloatStateOf(1.0f) }
     var speechPitch by remember { mutableFloatStateOf(1.0f) }
     var speechError by remember { mutableStateOf<String?>(null) }
+    var showProcessing by remember { mutableStateOf(false) }
+    var regexPattern by remember { mutableStateOf("") }
+    var regexReplacement by remember { mutableStateOf("") }
+    var regexIgnoreCase by remember { mutableStateOf(true) }
+    var regexPreviewText by remember { mutableStateOf<String?>(null) }
+    var regexMatches by remember { mutableIntStateOf(0) }
+    var processingError by remember { mutableStateOf<String?>(null) }
+    var processingStatus by remember { mutableStateOf<String?>(null) }
     val speechController = remember(context) {
         AndroidSpeechController(
             context = context,
@@ -297,7 +306,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.6.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.7.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -412,6 +421,69 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 if (speechError != null) {
                                     Text(speechError.orEmpty(), color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        OutlinedButton(onClick = { showProcessing = !showProcessing }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showProcessing) "Cerrar herramientas de texto" else "Limpieza y sustitución de texto")
+                        }
+                        if (showProcessing) {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Procesar una copia en memoria", style = MaterialTheme.typography.titleSmall)
+                                    Text("El archivo original no se modifica. Puedes restaurarlo o guardar el resultado como un TXT independiente.", style = MaterialTheme.typography.bodySmall)
+                                    Button(enabled = content.isNotBlank(), onClick = {
+                                        content = TextProcessingEngine.cleanWebText(content)
+                                        regexPreviewText = null
+                                        processingError = null
+                                        processingStatus = "Limpieza aplicada en memoria."
+                                    }) { Text("Limpiar ruido web y espacios") }
+                                    OutlinedTextField(value = regexPattern, onValueChange = { regexPattern = it; regexPreviewText = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar (expresión regular)") })
+                                    OutlinedTextField(value = regexReplacement, onValueChange = { regexReplacement = it; regexPreviewText = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Reemplazar por") })
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = regexIgnoreCase, onCheckedChange = { regexIgnoreCase = it })
+                                        Text("Ignorar mayúsculas y minúsculas")
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(enabled = content.isNotBlank() && regexPattern.isNotBlank(), onClick = {
+                                            runCatching { TextProcessingEngine.previewRegex(content, regexPattern, regexReplacement, regexIgnoreCase) }
+                                                .onSuccess { regexPreviewText = it.text; regexMatches = it.matches; processingError = null; processingStatus = "Vista previa lista: $regexMatches coincidencia(s)." }
+                                                .onFailure { processingError = it.message ?: "Expresión regular no válida." }
+                                        }) { Text("Previsualizar") }
+                                        OutlinedButton(enabled = regexPreviewText != null, onClick = {
+                                            content = regexPreviewText.orEmpty()
+                                            regexPreviewText = null
+                                            processingStatus = "Sustitución aplicada."
+                                        }) { Text("Aplicar") }
+                                    }
+                                    if (regexPreviewText != null) Text("Coincidencias: $regexMatches · Vista previa: " + regexPreviewText.orEmpty().take(450), style = MaterialTheme.typography.bodySmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = {
+                                            val book = selected
+                                            if (book != null) scope.launch {
+                                                content = withContext(Dispatchers.IO) {
+                                                    val file = File(book.localPath)
+                                                    runCatching { when (file.extension.lowercase()) { "epub" -> EpubTextExtractor.extract(file); "pdf" -> ""; else -> file.readText() } }.getOrDefault("")
+                                                }
+                                                regexPreviewText = null
+                                                processingStatus = "Texto original restaurado."
+                                            }
+                                        }) { Text("Restaurar original") }
+                                        Button(enabled = content.isNotBlank(), onClick = {
+                                            scope.launch {
+                                                try {
+                                                    val output = File(context.filesDir, "library/processed-${UUID.randomUUID()}.txt")
+                                                    output.parentFile?.mkdirs()
+                                                    withContext(Dispatchers.IO) { output.writeText(content, Charsets.UTF_8) }
+                                                    val title = (selected?.title ?: "Documento") + " · procesado"
+                                                    dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), title, output.absolutePath, System.currentTimeMillis()))
+                                                    processingStatus = "Copia procesada guardada en la biblioteca."
+                                                } catch (error: Throwable) { processingError = error.message ?: "No se pudo guardar la copia." }
+                                            }
+                                        }) { Text("Guardar copia TXT") }
+                                    }
+                                    if (processingStatus != null) Text(processingStatus.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                                    if (processingError != null) Text(processingError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
