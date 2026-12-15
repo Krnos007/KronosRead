@@ -76,7 +76,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             onReady = { speechReady = it },
             onSpeakingChanged = { isSpeaking = it },
             onProgress = { speechPosition = it },
-            onError = { speechError = it }
+            reportError = { speechError = it }
         )
     }
     DisposableEffect(speechController) {
