@@ -47,9 +47,17 @@ private fun KronosReadApp(context: Context) {
     LaunchedEffect(Unit) { dao.observeDocuments().collectLatest { books = it } }
     LaunchedEffect(selected?.id) {
         val book = selected ?: return@LaunchedEffect
-        val progress = dao.getProgress(book.id)
-        if (progress != null) scrollState.scrollTo(progress.position.coerceAtLeast(0))
         dao.observeBookmarks(book.id).collectLatest { bookmarks = it }
+    }
+    LaunchedEffect(selected?.id, content) {
+        val book = selected ?: return@LaunchedEffect
+        if (content.isNotEmpty()) {
+            val progress = dao.getProgress(book.id)
+            if (progress != null) {
+                androidx.compose.runtime.withFrameNanos { }
+                scrollState.scrollTo(progress.position.coerceAtLeast(0))
+            }
+        }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
