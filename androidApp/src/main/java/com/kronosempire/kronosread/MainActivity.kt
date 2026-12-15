@@ -3,6 +3,7 @@ package com.kronosempire.kronosread
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -63,6 +64,22 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var translatedContent by remember { mutableStateOf<String?>(null) }
     var translationError by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
+    var speechRate by remember { mutableFloatStateOf(1.0f) }
+    var speechPitch by remember { mutableFloatStateOf(1.0f) }
+    var ttsReady by remember { mutableStateOf(false) }
+    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
+    DisposableEffect(context) {
+        val engine = TextToSpeech(context.applicationContext) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+        }
+        ttsEngine = engine
+        onDispose {
+            engine.stop()
+            engine.shutdown()
+            ttsEngine = null
+            ttsReady = false
+        }
+    }
     LaunchedEffect(selected?.id) {
         translatedContent = null
         translationError = null
@@ -227,7 +244,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.4.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.5.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,6 +271,31 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             Text("Tamaño ${fontSize.toInt()} sp")
                             TextButton(onClick = { fontSize = (fontSize - 1f).coerceAtLeast(12f) }) { Text("A−") }
                             TextButton(onClick = { fontSize = (fontSize + 1f).coerceAtMost(32f) }) { Text("A+") }
+                        }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Lectura en voz alta · voz del dispositivo", style = MaterialTheme.typography.titleSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            ttsEngine?.setSpeechRate(speechRate)
+                                            ttsEngine?.setPitch(speechPitch)
+                                            ttsEngine?.speak(content, TextToSpeech.QUEUE_FLUSH, null, "kronosread-current")
+                                        },
+                                        enabled = content.isNotBlank() && ttsReady
+                                    ) { Text("▶ Leer") }
+                                    OutlinedButton(onClick = { ttsEngine?.stop() }, enabled = ttsReady) { Text("■ Detener") }
+                                }
+                                Text("Velocidad de voz")
+                                Slider(value = speechRate, onValueChange = { speechRate = it }, valueRange = 0.5f..2.0f)
+                                Text("Tono de voz")
+                                Slider(value = speechPitch, onValueChange = { speechPitch = it }, valueRange = 0.5f..2.0f)
+                                Text(
+                                    if (ttsReady) "Motor TTS del sistema preparado. La disponibilidad offline depende de la voz instalada."
+                                    else "Inicializando motor TTS del sistema…",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
