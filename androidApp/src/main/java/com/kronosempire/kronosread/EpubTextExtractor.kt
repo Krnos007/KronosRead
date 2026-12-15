@@ -7,13 +7,17 @@ import java.io.StringReader
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
+data class EpubChapter(val title: String, val text: String)
+
 /**
  * EPUB 2/3 text extractor. Chapter resources are read in the order declared
  * by the package document spine. Original EPUB files remain untouched.
  * This is a text-reading fallback, not a full CSS/layout renderer.
  */
 object EpubTextExtractor {
-    fun extract(file: File): String {
+    fun extract(file: File): String = extractChapters(file).joinToString("\n\n") { it.text }
+
+    fun extractChapters(file: File): List<EpubChapter> {
         ZipFile(file).use { zip ->
             val spinePaths = runCatching { readSpinePaths(zip) }.getOrDefault(emptyList())
             val entries = if (spinePaths.isNotEmpty()) {
@@ -25,12 +29,30 @@ object EpubTextExtractor {
                     .toList()
             }
             require(entries.isNotEmpty()) { "El EPUB no contiene capítulos XHTML/HTML legibles." }
-            return entries.joinToString("\n\n") { entry ->
-                zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { reader ->
-                    cleanHtml(reader.readText())
-                }
-            }.trim().also { require(it.isNotBlank()) { "El EPUB no contiene texto legible." } }
+            val chapters = entries.mapIndexedNotNull { index, entry ->
+                val source = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val text = cleanHtml(source)
+                if (text.isBlank()) null else EpubChapter(
+                    title = extractChapterTitle(source).ifBlank {
+                        entry.name.substringAfterLast('/').substringBeforeLast('.').ifBlank { "Capítulo ${index + 1}" }
+                    },
+                    text = text
+                )
+            }
+            require(chapters.isNotEmpty()) { "El EPUB no contiene texto legible." }
+            return chapters
         }
+    }
+
+    private fun extractChapterTitle(source: String): String {
+        val heading = Regex("(?is)<h[1-3][^>]*>(.*?)</h[1-3]>").find(source)?.groupValues?.get(1)
+        val documentTitle = Regex("(?is)<title[^>]*>(.*?)</title>").find(source)?.groupValues?.get(1)
+        return (heading ?: documentTitle).orEmpty()
+            .replace(Regex("(?s)<[^>]+>"), " ")
+            .let(::decodeEntities)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(120)
     }
 
     private fun readSpinePaths(zip: ZipFile): List<String> {
@@ -41,9 +63,7 @@ object EpubTextExtractor {
         val packageXml = zip.getInputStream(packageEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
         val (manifest, spineIds) = parsePackage(packageXml)
         val basePath = packagePath.substringBeforeLast('/', "")
-        return spineIds.mapNotNull { id ->
-            manifest[id]?.let { href -> resolveZipPath(basePath, href) }
-        }
+        return spineIds.mapNotNull { id -> manifest[id]?.let { href -> resolveZipPath(basePath, href) } }
     }
 
     private fun parsePackagePath(xml: String): String? {
@@ -78,9 +98,7 @@ object EpubTextExtractor {
                             (mediaType.contains("xhtml", true) || mediaType.contains("html", true))
                         ) manifest[id] = href
                     }
-                    "itemref" -> if (inSpine) {
-                        parser.getAttributeValue(null, "idref")?.let(spine::add)
-                    }
+                    "itemref" -> if (inSpine) parser.getAttributeValue(null, "idref")?.let(spine::add)
                 }
                 XmlPullParser.END_TAG -> when (parser.name) {
                     "manifest" -> inManifest = false
@@ -93,7 +111,7 @@ object EpubTextExtractor {
     }
 
     private fun resolveZipPath(basePath: String, href: String): String {
-        val relative = href.substringBefore('#').substringBefore('?').replace('\\', '/')
+        val relative = href.substringBefore('#').substringBefore('?').replace('\\\\', '/')
         val combined = if (relative.startsWith('/')) relative.trimStart('/') else
             listOf(basePath, relative).filter { it.isNotBlank() }.joinToString("/")
         val segments = mutableListOf<String>()
@@ -114,21 +132,21 @@ object EpubTextExtractor {
 
     private fun cleanHtml(source: String): String {
         val withoutHidden = source
-            .replace(Regex("(?is)<(script|style|head)[^>]*>.*?</\\1>"), " ")
-            .replace(Regex("(?i)<br\\s*/?>|</(p|div|h[1-6]|li|tr|section|article)>"), "\n")
+            .replace(Regex("(?is)<(script|style|head)[^>]*>.*?</\\\\1>"), " ")
+            .replace(Regex("(?i)<br\\\\s*/?>|</(p|div|h[1-6]|li|tr|section|article)>"), "\\n")
             .replace(Regex("(?s)<[^>]+>"), " ")
         return decodeEntities(withoutHidden)
-            .replace(Regex("[\\t\\x0B\\f\\r ]+"), " ")
-            .replace(Regex(" *\\n *"), "\n")
-            .replace(Regex("\\n{3,}"), "\n\n")
+            .replace(Regex("[\\\\t\\\\x0B\\\\f\\\\r ]+"), " ")
+            .replace(Regex(" *\\\\n *"), "\\n")
+            .replace(Regex("\\\\n{3,}"), "\\n\\n")
             .trim()
     }
 
     private fun decodeEntities(text: String): String = text
         .replace("&nbsp;", " ").replace("&amp;", "&")
         .replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&quot;", "\"").replace("&#39;", "'")
-        .replace(Regex("&#(\\d+);")) { match ->
+        .replace("&quot;", "\\\"").replace("&#39;", "'")
+        .replace(Regex("&#(\\\\d+);")) { match ->
             match.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: match.value
         }
 }
