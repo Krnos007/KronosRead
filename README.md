@@ -80,6 +80,20 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Tema elegido persistente entre sesiones.
 - Tamaño de letra persistente entre sesiones.
 
+## Gestión y actividad de biblioteca (v0.14.0)
+
+- Orden por última lectura, fecha de incorporación o título.
+- Apertura de un libro actualiza su última lectura y lo marca como «Leyendo» si estaba pendiente.
+- Eliminación con confirmación, borrando también progreso, marcadores y copia local.
+- Migración Room 2→3 que conserva registros anteriores.
+
+## Gestión y actividad de biblioteca (v0.14.0)
+
+- Orden por última lectura, fecha de incorporación o título.
+- Al abrir un libro se actualiza su última lectura y pasa a «Leyendo» si estaba pendiente.
+- Eliminación con confirmación, borrando también progreso, marcadores y copia local.
+- Migración Room 2→3 que conserva los datos anteriores.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -101,7 +115,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.13.0
+- Versión Android: 0.14.0
 
 ## Licencia
 

@@ -74,7 +74,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var collectionFilter by remember { mutableStateOf("Todas") }
     var editingBook by remember { mutableStateOf<DocumentEntity?>(null) }
     var editCollection by remember { mutableStateOf("") }
-    var newestFirst by remember { mutableStateOf(true) }
+    var sortMode by remember { mutableStateOf("Última lectura") }
+    var sortMenuOpen by remember { mutableStateOf(false) }
     var gridMode by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
@@ -126,7 +127,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         translationError = null
     }
     LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
-    val visibleBooks = remember(books, libraryFilter, libraryQuery, newestFirst, favoritesOnly, statusFilter, collectionFilter) {
+    val visibleBooks = remember(books, libraryFilter, libraryQuery, sortMode, favoritesOnly, statusFilter, collectionFilter) {
         val filtered = books.filter { book ->
             val extension = book.localPath.substringAfterLast('.', "").uppercase()
             val matchesType = libraryFilter == "Todos" || extension == libraryFilter
@@ -136,7 +137,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             val matchesCollection = collectionFilter == "Todas" || book.collectionName == collectionFilter
             matchesType && matchesSearch && matchesFavorite && matchesStatus && matchesCollection
         }
-        if (newestFirst) filtered.sortedByDescending { it.importedAt } else filtered.sortedBy { it.importedAt }
+        when (sortMode) {
+            "Nombre A-Z" -> filtered.sortedBy { it.title.lowercase() }
+            "Fecha añadida" -> filtered.sortedByDescending { it.importedAt }
+            else -> filtered.sortedByDescending { it.lastOpenedAt }
+        }
     }
 
     LaunchedEffect(Unit) { dao.observeDocuments().collectLatest { books = it } }
@@ -393,7 +398,14 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text("${visibleBooks.size} resultado(s)", style = MaterialTheme.typography.labelMedium)
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                TextButton(onClick = { newestFirst = !newestFirst }) { Text(if (newestFirst) "Recientes ↓" else "Antiguos ↑") }
+                                Box {
+                                    TextButton(onClick = { sortMenuOpen = true }) { Text("Ordenar") }
+                                    DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+                                        listOf("Última lectura", "Fecha añadida", "Nombre A-Z").forEach { mode ->
+                                            DropdownMenuItem(text = { Text(mode) }, onClick = { sortMode = mode; sortMenuOpen = false })
+                                        }
+                                    }
+                                }
                                 TextButton(onClick = { gridMode = !gridMode }) { Text(if (gridMode) "☰ Lista" else "▦ Cuadrícula") }
                             }
                         }
@@ -404,6 +416,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(visibleBooks, key = { it.id }) { book ->
                                     LibraryBookCard(book, onOpen = {
+                                        scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
                                         selected = book
                                         scope.launch {
                                             content = withContext(Dispatchers.IO) {
@@ -419,13 +432,14 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
-                                        onCollection = { editingBook = book; editCollection = book.collectionName })
+                                        onCollection = { editingBook = book; editCollection = book.collectionName }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
                                 }
                             }
                         } else {
                             LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(visibleBooks, key = { it.id }) { book ->
                                     LibraryBookCard(book, onOpen = {
+                                        scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
                                         selected = book
                                         scope.launch {
                                             content = withContext(Dispatchers.IO) {
@@ -441,11 +455,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
-                                        onCollection = { editingBook = book; editCollection = book.collectionName })
+                                        onCollection = { editingBook = book; editCollection = book.collectionName }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.10.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.14.0", style = MaterialTheme.typography.labelSmall)
                         if (editingBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingBook = null },
@@ -682,8 +696,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
 }
 
 @Composable
-private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite: () -> Unit, onStatus: (String) -> Unit, onCollection: () -> Unit) {
+private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite: () -> Unit, onStatus: (String) -> Unit, onCollection: () -> Unit, onRemove: () -> Unit) {
     var menuOpen by remember(book.id) { mutableStateOf(false) }
+    var confirmDelete by remember(book.id) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 3)
@@ -701,10 +716,20 @@ private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite
                             DropdownMenuItem(text = { Text(status) }, onClick = { menuOpen = false; onStatus(status) })
                         }
                         DropdownMenuItem(text = { Text("Asignar colección…") }, onClick = { menuOpen = false; onCollection() })
+                        DropdownMenuItem(text = { Text("Eliminar de biblioteca") }, onClick = { menuOpen = false; confirmDelete = true })
                     }
                 }
             }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Eliminar libro") },
+            text = { Text("Se quitará el libro de la biblioteca y se borrará la copia local de KronosRead. Esta acción no se puede deshacer.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onRemove() }) { Text("Eliminar") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } }
+        )
     }
 }
 
