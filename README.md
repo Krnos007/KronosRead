@@ -36,7 +36,7 @@ KronosRead es un lector Android gratuito y offline-first.
 - La voz usa los motores y paquetes de voz disponibles en Android. No se incluye un modelo neuronal propio ni se garantiza que el paquete de voz instalado funcione completamente offline; hay que comprobar los datos de voz en Ajustes de texto a voz del dispositivo.
 - Pausa/reanudación depende de los eventos de posición que reporte el motor TTS y puede reanudar desde una posición aproximada.
 - La voz lee el texto extraído TXT/EPUB. Las páginas PDF renderizadas como imagen no se leen mediante OCR.
-- El importador web requiere conexión y acceso permitido por el sitio. Extrae contenido HTML estático con CSS; no ejecuta JavaScript, no inicia sesión ni sortea paywalls, CAPTCHA o controles de acceso. Los sitios pueden bloquear peticiones automatizadas.
+- El importador web requiere conexión, usa HTTPS y necesita acceso permitido por el sitio. Extrae contenido HTML estático con CSS; no ejecuta JavaScript, no inicia sesión ni sortea paywalls, CAPTCHA o controles de acceso. Los sitios pueden bloquear peticiones automatizadas.
 - La búsqueda informa del número de coincidencias; todavía no ofrece resaltado ni navegación entre resultados.
 - No se ha realizado una prueba física de instalación en un teléfono; la verificación de esta versión depende de GitHub Actions.
 
