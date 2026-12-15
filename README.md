@@ -74,6 +74,12 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Acceso rápido a biblioteca, guardar progreso y crear marcador.
 - Interlineado ampliado y ajustado al tamaño de letra.
 
+## Temas y preferencias de lectura (v0.13.0)
+
+- Temas Claro, Noche, Sepia, Papel y Alto contraste.
+- Tema elegido persistente entre sesiones.
+- Tamaño de letra persistente entre sesiones.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -95,7 +101,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.12.0
+- Versión Android: 0.13.0
 
 ## Licencia
 

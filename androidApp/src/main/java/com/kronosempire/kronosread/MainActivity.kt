@@ -59,10 +59,12 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var books by remember { mutableStateOf(emptyList<DocumentEntity>()) }
     var selected by remember { mutableStateOf<DocumentEntity?>(null) }
     var content by remember { mutableStateOf("") }
-    var darkMode by remember { mutableStateOf(false) }
+    val preferences = remember(context) { context.getSharedPreferences("kronosread_settings", Context.MODE_PRIVATE) }
+    var readerTheme by remember { mutableStateOf(preferences.getString("readerTheme", "Claro") ?: "Claro") }
+    var themeMenuOpen by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(emptyList<BookmarkEntity>()) }
     var searchQuery by remember { mutableStateOf("") }
-    var fontSize by remember { mutableFloatStateOf(18f) }
+    var fontSize by remember { mutableFloatStateOf(preferences.getFloat("fontSize", 18f)) }
     var showReaderTools by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var libraryFilter by remember { mutableStateOf("Todos") }
@@ -256,19 +258,30 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             text = { Text(importError.orEmpty()) }, confirmButton = { TextButton(onClick = { importError = null }) { Text("Aceptar") } })
     }
 
-    val appColors = if (darkMode) {
-        darkColorScheme(
-            primary = Color(0xFFD7B9D8),
-            secondary = Color(0xFFC6AFC8),
-            surface = Color(0xFF201C24),
-            background = Color(0xFF17141A)
+    val appColors = when (readerTheme) {
+        "Noche" -> darkColorScheme(
+            primary = Color(0xFFD7B9D8), secondary = Color(0xFFC6AFC8),
+            surface = Color(0xFF201C24), background = Color(0xFF17141A),
+            onSurface = Color(0xFFEDE7EF)
         )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF70566F),
-            secondary = Color(0xFF80677F),
-            surface = Color(0xFFFFFBFF),
-            background = Color(0xFFF7F3F8)
+        "Sepia" -> lightColorScheme(
+            primary = Color(0xFF765B3D), secondary = Color(0xFF947653),
+            surface = Color(0xFFF4E9D5), background = Color(0xFFEDE0C8),
+            onSurface = Color(0xFF382B1D)
+        )
+        "Papel" -> lightColorScheme(
+            primary = Color(0xFF5D5548), secondary = Color(0xFF817765),
+            surface = Color(0xFFFFFDF5), background = Color(0xFFF6F2E8),
+            onSurface = Color(0xFF292721)
+        )
+        "Alto contraste" -> lightColorScheme(
+            primary = Color(0xFF000000), secondary = Color(0xFF222222),
+            surface = Color(0xFFFFFFFF), background = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF000000), onBackground = Color(0xFF000000)
+        )
+        else -> lightColorScheme(
+            primary = Color(0xFF70566F), secondary = Color(0xFF80677F),
+            surface = Color(0xFFFFFBFF), background = Color(0xFFF7F3F8)
         )
     }
     MaterialTheme(colorScheme = appColors) {
@@ -282,8 +295,17 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         }
                     },
                     actions = {
-                        TextButton(onClick = { darkMode = !darkMode }) {
-                            Text(if (darkMode) "Día" else "Noche")
+                        Box {
+                            TextButton(onClick = { themeMenuOpen = true }) { Text("Tema: ${readerTheme}") }
+                            DropdownMenu(expanded = themeMenuOpen, onDismissRequest = { themeMenuOpen = false }) {
+                                listOf("Claro", "Noche", "Sepia", "Papel", "Alto contraste").forEach { theme ->
+                                    DropdownMenuItem(text = { Text(theme) }, onClick = {
+                                        readerTheme = theme
+                                        preferences.edit().putString("readerTheme", theme).apply()
+                                        themeMenuOpen = false
+                                    })
+                                }
+                            }
                         }
                     }
                 )
@@ -471,8 +493,14 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text("Tamaño ${fontSize.toInt()} sp")
-                            TextButton(onClick = { fontSize = (fontSize - 1f).coerceAtLeast(12f) }) { Text("A−") }
-                            TextButton(onClick = { fontSize = (fontSize + 1f).coerceAtMost(32f) }) { Text("A+") }
+                            TextButton(onClick = {
+                                fontSize = (fontSize - 1f).coerceAtLeast(12f)
+                                preferences.edit().putFloat("fontSize", fontSize).apply()
+                            }) { Text("A−") }
+                            TextButton(onClick = {
+                                fontSize = (fontSize + 1f).coerceAtMost(32f)
+                                preferences.edit().putFloat("fontSize", fontSize).apply()
+                            }) { Text("A+") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
