@@ -82,6 +82,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var gridMode by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
+    var isAddingIncoming by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
     var showWebImport by remember { mutableStateOf(false) }
     var webBookTitle by remember { mutableStateOf("") }
@@ -198,9 +199,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
 
     if (pendingIncoming != null) {
         AlertDialog(
-            onDismissRequest = { pendingIncoming = null; onIncomingConsumed() },
+            onDismissRequest = { if (!isAddingIncoming) { pendingIncoming = null; onIncomingConsumed() } },
             title = { Text("Añadir a KronosRead") },
-            text = { Text("¿Qué quieres hacer con este archivo? Se guardará en tu biblioteca para tenerlo disponible sin conexión.") },
+            text = { Text(if (isAddingIncoming) "Agregando el archivo a tu biblioteca…" else "Abrir lo guardará y entrará al lector. Agregar lo guardará sin abrir el lector y volverá a la aplicación anterior.") },
             confirmButton = {
                 TextButton(onClick = {
                     val uri = pendingIncoming ?: return@TextButton
@@ -241,27 +242,38 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
-                        val uri = pendingIncoming ?: return@TextButton
-                        pendingIncoming = null
-                        onIncomingConsumed()
-                        scope.launch {
-                            runCatching {
-                                val name = queryDisplayName(context, uri) ?: "Libro"
-                                val ext = name.substringAfterLast('.', "").lowercase()
-                                require(ext in setOf("txt", "epub", "pdf", "docx")) { "Formato no compatible: usa TXT, EPUB, PDF o DOCX." }
-                                val safeName = name.substringAfterLast('/').take(100)
-                                val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
-                                target.parentFile?.mkdirs()
-                                withContext(Dispatchers.IO) {
-                                    context.contentResolver.openInputStream(uri)?.use { input ->
-                                        target.outputStream().use(input::copyTo)
-                                    } ?: error("No se pudo leer el archivo compartido.")
+                    TextButton(
+                        enabled = !isAddingIncoming,
+                        onClick = {
+                            val uri = pendingIncoming ?: return@TextButton
+                            isAddingIncoming = true
+                            scope.launch {
+                                runCatching {
+                                    val name = queryDisplayName(context, uri) ?: "Libro"
+                                    val ext = name.substringAfterLast('.', "").lowercase()
+                                    require(ext in setOf("txt", "epub", "pdf", "docx")) { "Formato no compatible: usa TXT, EPUB, PDF o DOCX." }
+                                    val safeName = name.substringAfterLast('/').take(100)
+                                    val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
+                                    target.parentFile?.mkdirs()
+                                    withContext(Dispatchers.IO) {
+                                        context.contentResolver.openInputStream(uri)?.use { input ->
+                                            target.outputStream().use(input::copyTo)
+                                        } ?: error("No se pudo leer el archivo compartido.")
+                                    }
+                                    dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), safeName, target.absolutePath, System.currentTimeMillis()))
+                                }.onSuccess {
+                                    pendingIncoming = null
+                                    onIncomingConsumed()
+                                    // Return to the app that shared/opened the file. The imported copy
+                                    // is already persisted in Room and the private library directory.
+                                    (context as? ComponentActivity)?.finish()
+                                }.onFailure {
+                                    isAddingIncoming = false
+                                    importError = it.message ?: "No se pudo agregar el archivo."
                                 }
-                                dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), safeName, target.absolutePath, System.currentTimeMillis()))
-                            }.onFailure { importError = it.message ?: "No se pudo agregar el archivo." }
+                            }
                         }
-                    }) { Text("Agregar") }
+                    ) { Text(if (isAddingIncoming) "Agregando…" else "Agregar en segundo plano") }
                     TextButton(onClick = { pendingIncoming = null; onIncomingConsumed() }) { Text("Cancelar") }
                 }
             }
