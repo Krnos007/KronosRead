@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +74,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var readerTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val preferences = remember(context) { context.getSharedPreferences("kronosread_settings", Context.MODE_PRIVATE) }
     var readerTheme by remember { mutableStateOf(preferences.getString("readerTheme", "Claro") ?: "Claro") }
+    var immersiveMode by remember { mutableStateOf(false) }
+    var warmLightIntensity by remember { mutableFloatStateOf(preferences.getFloat("warmLightIntensity", 0f)) }
     var themeMenuOpen by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(emptyList<BookmarkEntity>()) }
     var searchQuery by remember { mutableStateOf("") }
@@ -136,6 +141,13 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             sleepTimerJob?.cancel()
             speechController.close()
         }
+    }
+    DisposableEffect(immersiveMode) {
+        val window = (context as? ComponentActivity)?.window
+        val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
+        if (immersiveMode) controller?.hide(WindowInsetsCompat.Type.systemBars())
+        else controller?.show(WindowInsetsCompat.Type.systemBars())
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
     LaunchedEffect(speechRate, speechPitch) {
         speechController.setRate(speechRate)
@@ -336,7 +348,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     MaterialTheme(colorScheme = appColors) {
         Scaffold(
             topBar = {
-                TopAppBar(
+                if (selected == null || !immersiveMode) TopAppBar(
                     title = {
                         Column {
                             Text(selected?.title ?: "KronosRead", style = MaterialTheme.typography.titleLarge, maxLines = 1)
@@ -513,7 +525,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.17.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.21.0", style = MaterialTheme.typography.labelSmall)
                         if (editingBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingBook = null },
@@ -576,10 +588,15 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         "Marcador ${bookmarks.size + 1}", System.currentTimeMillis()))
                                 } }
                             }) { Text("Marcar") }
-                            TextButton(onClick = { showReaderTools = !showReaderTools }) { Text(if (showReaderTools) "Ocultar herramientas" else "Herramientas") }
-                            TextButton(onClick = { showBookmarks = !showBookmarks }) { Text(if (showBookmarks) "Ocultar marcadores" else "Marcadores") }
+                            TextButton(onClick = { immersiveMode = !immersiveMode }) {
+                                Text(if (immersiveMode) "Salir inmersivo" else "Inmersivo")
+                            }
+                            if (!immersiveMode) {
+                                TextButton(onClick = { showReaderTools = !showReaderTools }) { Text(if (showReaderTools) "Ocultar herramientas" else "Herramientas") }
+                                TextButton(onClick = { showBookmarks = !showBookmarks }) { Text(if (showBookmarks) "Ocultar marcadores" else "Marcadores") }
+                            }
                         }
-                        if (showReaderTools) {
+                        if (showReaderTools && !immersiveMode) {
                         OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar en este libro") })
                         if (searchQuery.isNotBlank()) {
                             val hits = Regex(Regex.escape(searchQuery), RegexOption.IGNORE_CASE).findAll(content).count()
@@ -597,6 +614,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             }) { Text("A+") }
                         }
                         Text("Interlineado: ${lineSpacing}×", style = MaterialTheme.typography.labelMedium)
+                        Text("Luz cálida: ${(warmLightIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                        Slider(value = warmLightIntensity, onValueChange = {
+                            warmLightIntensity = it
+                            preferences.edit().putFloat("warmLightIntensity", it).apply()
+                        }, valueRange = 0f..0.4f, steps = 7)
                         Slider(value = lineSpacing, onValueChange = {
                             lineSpacing = it
                             preferences.edit().putFloat("lineSpacing", it).apply()
@@ -800,7 +822,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             }
                         }
                         }
-                        if (showBookmarks) {
+                        if (showBookmarks && !immersiveMode) {
                         Text("Marcadores (${bookmarks.size})", style = MaterialTheme.typography.titleSmall)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
                             items(bookmarks, key = { it.id }) { mark ->
@@ -813,10 +835,15 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             }
                         }
                         }
-                        if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
-                            PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth())
-                        } else {
-                            Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
+                                PdfReader(File(selected!!.localPath), Modifier.fillMaxSize())
+                            } else {
+                                Text(content, Modifier.fillMaxSize().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
+                            }
+                            if (warmLightIntensity > 0f) {
+                                Box(Modifier.matchParentSize().background(Color(0xFFFFC56B).copy(alpha = warmLightIntensity)))
+                            }
                         }
                     }
                 }
