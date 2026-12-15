@@ -58,6 +58,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var bookmarks by remember { mutableStateOf(emptyList<BookmarkEntity>()) }
     var searchQuery by remember { mutableStateOf("") }
     var fontSize by remember { mutableFloatStateOf(18f) }
+    var libraryFilter by remember { mutableStateOf("Todos") }
+    var libraryQuery by remember { mutableStateOf("") }
+    var newestFirst by remember { mutableStateOf(true) }
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -108,6 +111,15 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         translationError = null
     }
     LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
+    val visibleBooks = remember(books, libraryFilter, libraryQuery, newestFirst) {
+        val filtered = books.filter { book ->
+            val extension = book.localPath.substringAfterLast('.', "").uppercase()
+            val matchesType = libraryFilter == "Todos" || extension == libraryFilter
+            val matchesSearch = libraryQuery.isBlank() || book.title.contains(libraryQuery.trim(), ignoreCase = true)
+            matchesType && matchesSearch
+        }
+        if (newestFirst) filtered.sortedByDescending { it.importedAt } else filtered.sortedBy { it.importedAt }
+    }
 
     LaunchedEffect(Unit) { dao.observeDocuments().collectLatest { books = it } }
     LaunchedEffect(selected?.id) {
@@ -280,10 +292,22 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Mi biblioteca (${books.size})", style = MaterialTheme.typography.titleLarge)
-                        if (books.isEmpty()) Text("Todavía no hay libros. Importa un archivo TXT, EPUB o PDF para comenzar.")
+                        Text("Mi biblioteca", style = MaterialTheme.typography.headlineSmall)
+                        Text("${books.size} libro(s) guardado(s) · ${books.count { it.localPath.substringAfterLast('.', "").equals("epub", true) }} EPUB · ${books.count { it.localPath.substringAfterLast('.', "").equals("pdf", true) }} PDF · ${books.count { it.localPath.substringAfterLast('.', "").equals("txt", true) }} TXT", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = libraryQuery, onValueChange = { libraryQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar por título") })
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Todos", "EPUB", "PDF", "TXT").forEach { type ->
+                                FilterChip(selected = libraryFilter == type, onClick = { libraryFilter = type }, label = { Text(type) })
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${visibleBooks.size} resultado(s)", style = MaterialTheme.typography.labelMedium)
+                            TextButton(onClick = { newestFirst = !newestFirst }) { Text(if (newestFirst) "Más recientes ↓" else "Más antiguos ↑") }
+                        }
+                        if (books.isEmpty()) Text("Tu biblioteca está vacía. Importa un EPUB, PDF o TXT para empezar a leer.")
+                        else if (visibleBooks.isEmpty()) Text("No hay libros que coincidan con la búsqueda o el tipo seleccionado.")
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(books, key = { it.id }) { book ->
+                            items(visibleBooks, key = { it.id }) { book ->
                                 Card(Modifier.fillMaxWidth().clickable {
                                     selected = book
                                     scope.launch {
@@ -301,7 +325,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }) {
                                     Column(Modifier.padding(16.dp)) {
                                         Text(book.title, style = MaterialTheme.typography.titleMedium)
-                                        Text("Guardado en el dispositivo · Sin conexión", style = MaterialTheme.typography.bodySmall)
+                                        Text(book.localPath.substringAfterLast('.', "archivo").uppercase() + " · Guardado en el dispositivo · Sin conexión", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }

@@ -46,6 +46,13 @@ KronosRead es un lector Android gratuito y offline-first.
 
 Estas funciones no se simulan ni se anuncian como terminadas.
 
+## Biblioteca principal (v0.8.0)
+
+- Listado local de libros importados.
+- Contadores por formato EPUB, PDF y TXT.
+- Búsqueda por título, filtros por EPUB/PDF/TXT y orden por fecha de importación.
+- Tocar un libro abre directamente el lector.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -67,7 +74,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.7.0
+- Versión Android: 0.8.0
 
 ## Licencia
 
