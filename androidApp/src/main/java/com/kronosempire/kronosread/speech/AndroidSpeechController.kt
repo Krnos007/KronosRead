@@ -60,7 +60,7 @@ internal class AndroidSpeechController(
                     override fun onError(utteranceId: String?, errorCode: Int) {
                         utterances.remove(utteranceId)
                         onSpeakingChanged(false)
-                        onError("Error del motor de voz (código $errorCode).")
+                        reportError("Error del motor de voz (código $errorCode).")
                     }
 
                     override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
@@ -72,7 +72,7 @@ internal class AndroidSpeechController(
                 })
             }
             onReady(initialized)
-            if (!initialized) onError("No se pudo iniciar el motor de texto a voz de Android.")
+            if (!initialized) reportError("No se pudo iniciar el motor de texto a voz de Android.")
         }
     }
 
@@ -86,11 +86,11 @@ internal class AndroidSpeechController(
 
     fun speak(text: String, language: String) {
         if (!initialized) {
-            onError("El motor de voz todavía no está preparado.")
+            reportError("El motor de voz todavía no está preparado.")
             return
         }
         if (text.isBlank()) {
-            onError("No hay texto para leer en voz alta.")
+            reportError("No hay texto para leer en voz alta.")
             return
         }
         fullText = text
@@ -136,7 +136,7 @@ internal class AndroidSpeechController(
         if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
             languageResult == TextToSpeech.LANG_NOT_SUPPORTED
         ) {
-            onError("El dispositivo no tiene una voz instalada para «$languageTag». Instala los datos de voz desde los ajustes de texto a voz de Android.")
+            reportError("El dispositivo no tiene una voz instalada para «$languageTag». Instala los datos de voz desde los ajustes de texto a voz de Android.")
             return
         }
 
@@ -158,7 +158,7 @@ internal class AndroidSpeechController(
             val result = tts.speak(chunk.second, queueMode, params, id)
             if (result == TextToSpeech.ERROR) {
                 utterances.remove(id)
-                onError("El motor de voz rechazó el texto. Comprueba que haya una voz instalada.")
+                reportError("El motor de voz rechazó el texto. Comprueba que haya una voz instalada.")
                 onSpeakingChanged(false)
                 return
             }
