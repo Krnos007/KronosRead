@@ -44,6 +44,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class MainActivity : ComponentActivity() {
     private val incomingUri = mutableStateOf<Uri?>(null)
@@ -94,6 +98,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var editingMetadataBook by remember { mutableStateOf<DocumentEntity?>(null) }
     var editBookTitle by remember { mutableStateOf("") }
     var editBookAuthor by remember { mutableStateOf("") }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    var backupError by remember { mutableStateOf<String?>(null) }
     var sortMode by remember { mutableStateOf("Última lectura") }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var gridMode by remember { mutableStateOf(false) }
@@ -225,6 +231,40 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             }
     }
 
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            backupStatus = "Preparando copia de seguridad…" 
+            backupError = null
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val allBooks = dao.getAllDocuments()
+                    val allProgress = dao.getAllProgress()
+                    val allBookmarks = dao.getAllBookmarks()
+                    val archiveNames = allBooks.associate { book ->
+                        val source = File(book.localPath)
+                        require(source.isFile) { "Falta el archivo de: ${book.title}. No se creó una copia incompleta." }
+                        book.id to ("books/" + book.id + "_" + source.name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100))
+                    }
+                    val manifest = JSONObject().put("format", "KronosReadBackup").put("version", 1).put("createdAt", System.currentTimeMillis())
+                    val docs = JSONArray()
+                    allBooks.forEach { book -> docs.put(JSONObject().put("id", book.id).put("title", book.title).put("author", book.author).put("archivePath", archiveNames.getValue(book.id)).put("importedAt", book.importedAt).put("isFavorite", book.isFavorite).put("collectionName", book.collectionName).put("readingStatus", book.readingStatus).put("lastOpenedAt", book.lastOpenedAt)) }
+                    val progress = JSONArray()
+                    allProgress.forEach { item -> progress.put(JSONObject().put("documentId", item.documentId).put("position", item.position).put("updatedAt", item.updatedAt)) }
+                    val marks = JSONArray()
+                    allBookmarks.forEach { item -> marks.put(JSONObject().put("id", item.id).put("documentId", item.documentId).put("position", item.position).put("label", item.label).put("createdAt", item.createdAt)) }
+                    manifest.put("documents", docs).put("progress", progress).put("bookmarks", marks)
+                    context.contentResolver.openOutputStream(uri)?.use { raw ->
+                        ZipOutputStream(raw.buffered()).use { zip ->
+                            zip.putNextEntry(ZipEntry("manifest.json")); zip.write(manifest.toString(2).toByteArray(Charsets.UTF_8)); zip.closeEntry()
+                            allBooks.forEach { book -> zip.putNextEntry(ZipEntry(archiveNames.getValue(book.id))); File(book.localPath).inputStream().buffered().use { it.copyTo(zip) }; zip.closeEntry() }
+                        }
+                    } ?: error("Android no permitió crear el archivo de copia.")
+                    allBooks.size
+                }
+            }.onSuccess { count -> backupStatus = "Copia exportada correctamente: $count libro(s), progreso y marcadores." }
+             .onFailure { backupError = it.message ?: "No se pudo crear la copia de seguridad."; backupStatus = null }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
@@ -449,6 +489,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             Text("Mi biblioteca", style = MaterialTheme.typography.titleLarge)
                             Text("${books.size} libros", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
+                        OutlinedButton(onClick = { backupLauncher.launch("KronosRead-copia-${System.currentTimeMillis()}.zip") }, modifier = Modifier.fillMaxWidth()) { Text("Exportar copia de seguridad") }
+                        if (backupStatus != null) Text(backupStatus.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        if (backupError != null) Text(backupError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         Text("${books.count { it.localPath.substringAfterLast('.', "").equals("epub", true) }} EPUB  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("pdf", true) }} PDF  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("txt", true) }} TXT  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("docx", true) }} DOCX", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(value = libraryQuery, onValueChange = { libraryQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar por título") })
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
