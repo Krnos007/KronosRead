@@ -950,27 +950,19 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            if (pdfUseVisualReader && selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
-                                PdfReader(
-                                    file = File(selected!!.localPath),
-                                    modifier = Modifier.fillMaxSize(),
-                                    initialPage = pdfInitialPage,
-                                    onPageChanged = { page ->
+                            when {
+                                isLoadingContent -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text("Preparando texto para leer…") } }
+                                contentLoadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text(contentLoadError.orEmpty(), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error) }
+                                pdfUseVisualReader -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Este PDF no contiene texto seleccionable. Se muestra como documento visual; para convertirlo hace falta OCR.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth(), pdfInitialPage, onPageChanged = { page ->
                                         pdfCurrentPage = page
                                         val book = selected
-                                        if (book != null && pdfProgressReady) scope.launch {
-                                            dao.saveProgress(ReadingProgressEntity(book.id, page, System.currentTimeMillis()))
-                                        }
-                                    }
-                                )
-                            } else {
-                                when {
-                                    isLoadingContent -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text("Preparando texto para leer…") } }
-                                    contentLoadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text(contentLoadError.orEmpty(), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error) }
-                                    pdfUseVisualReader -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Este PDF no contiene texto seleccionable. Se muestra como documento visual; para convertirlo hace falta OCR.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth(), pdfInitialPage, onPageChanged = { page -> pdfCurrentPage = page; val book = selected; if (book != null && pdfProgressReady) scope.launch { dao.saveProgress(ReadingProgressEntity(book.id, page, System.currentTimeMillis())) } }) }
-                                    content.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text("No se encontró texto legible en este archivo.", Modifier.padding(24.dp)) }
-                                    else -> Text(content, Modifier.fillMaxSize().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
+                                        if (book != null && pdfProgressReady) scope.launch { dao.saveProgress(ReadingProgressEntity(book.id, page, System.currentTimeMillis())) }
+                                    })
                                 }
+                                content.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text("No se encontró texto legible en este archivo.", Modifier.padding(24.dp)) }
+                                else -> Text(content, Modifier.fillMaxSize().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
                             }
                             if (warmLightIntensity > 0f) {
                                 Box(Modifier.matchParentSize().background(Color(0xFFFFC56B).copy(alpha = warmLightIntensity)))
