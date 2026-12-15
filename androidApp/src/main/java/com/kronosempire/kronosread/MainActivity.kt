@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
 import com.kronosempire.kronosread.translation.CachedTranslationProvider
+import com.kronosempire.kronosread.speech.AndroidSpeechController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -63,6 +64,28 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var translatedContent by remember { mutableStateOf<String?>(null) }
     var translationError by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
+    var speechReady by remember { mutableStateOf(false) }
+    var isSpeaking by remember { mutableStateOf(false) }
+    var speechPosition by remember { mutableIntStateOf(0) }
+    var speechRate by remember { mutableFloatStateOf(1.0f) }
+    var speechPitch by remember { mutableFloatStateOf(1.0f) }
+    var speechError by remember { mutableStateOf<String?>(null) }
+    val speechController = remember(context) {
+        AndroidSpeechController(
+            context = context,
+            onReady = { speechReady = it },
+            onSpeakingChanged = { isSpeaking = it },
+            onProgress = { speechPosition = it },
+            reportError = { speechError = it }
+        )
+    }
+    DisposableEffect(speechController) {
+        onDispose { speechController.close() }
+    }
+    LaunchedEffect(speechRate, speechPitch) {
+        speechController.setRate(speechRate)
+        speechController.setPitch(speechPitch)
+    }
     LaunchedEffect(selected?.id) {
         translatedContent = null
         translationError = null
@@ -227,7 +250,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.4.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.5.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -307,6 +330,41 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
                                     Text("Traducción", style = MaterialTheme.typography.titleSmall)
                                     Text(translatedContent.orEmpty(), Modifier.verticalScroll(rememberScrollState()))
+                                }
+                            }
+                        }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Lectura en voz alta", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (speechReady) "Motor de voz del dispositivo disponible" else "Preparando motor de voz de Android…",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        enabled = speechReady && content.isNotBlank() && !isSpeaking,
+                                        onClick = {
+                                            speechError = null
+                                            speechController.speak(content, sourceLanguage)
+                                        }
+                                    ) { Text(if (speechPosition > 0 && speechPosition < content.length) "Reiniciar" else "Leer") }
+                                    OutlinedButton(enabled = isSpeaking, onClick = { speechController.pause() }) { Text("Pausar") }
+                                    OutlinedButton(
+                                        enabled = speechReady && !isSpeaking && speechPosition > 0 && speechPosition < content.length,
+                                        onClick = { speechController.resume() }
+                                    ) { Text("Continuar") }
+                                    OutlinedButton(
+                                        enabled = isSpeaking || speechPosition > 0,
+                                        onClick = { speechController.stop() }
+                                    ) { Text("Detener") }
+                                }
+                                Text("Velocidad: " + speechRate.toString() + "×")
+                                Slider(value = speechRate, onValueChange = { speechRate = it }, valueRange = 0.5f..2.0f)
+                                Text("Tono: " + speechPitch.toString())
+                                Slider(value = speechPitch, onValueChange = { speechPitch = it }, valueRange = 0.7f..1.5f)
+                                if (speechError != null) {
+                                    Text(speechError.orEmpty(), color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
