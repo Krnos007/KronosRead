@@ -394,13 +394,56 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSecondaryContainer)
                                             }
-                                            Text("Disponible sin conexión", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(book.readingStatus, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                            if (book.collectionName.isNotBlank()) Text("· " + book.collectionName, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            TextButton(onClick = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } }) {
+                                                Text(if (book.isFavorite) "★ Favorito" else "☆ Favorito")
+                                            }
+                                            var menuOpen by remember(book.id) { mutableStateOf(false) }
+                                            Box {
+                                                TextButton(onClick = { menuOpen = true }) { Text("Organizar") }
+                                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                                    listOf("Pendiente", "Leyendo", "Terminado").forEach { status ->
+                                                        DropdownMenuItem(text = { Text(status) }, onClick = {
+                                                            menuOpen = false
+                                                            scope.launch { dao.updateDocument(book.copy(readingStatus = status)) }
+                                                        })
+                                                    }
+                                                    DropdownMenuItem(text = { Text("Asignar colección…") }, onClick = {
+                                                        menuOpen = false
+                                                        editingBook = book
+                                                        editCollection = book.collectionName
+                                                    })
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.9.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.10.0", style = MaterialTheme.typography.labelSmall)
+                        if (editingBook != null) {
+                            AlertDialog(
+                                onDismissRequest = { editingBook = null },
+                                title = { Text("Colección") },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Agrupa este libro con otros. Deja el campo vacío para quitar la colección.")
+                                        OutlinedTextField(value = editCollection, onValueChange = { editCollection = it }, singleLine = true, label = { Text("Nombre de colección") })
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        val book = editingBook
+                                        if (book != null) scope.launch { dao.updateDocument(book.copy(collectionName = editCollection.trim())) }
+                                        editingBook = null
+                                    }) { Text("Guardar") }
+                                },
+                                dismissButton = { TextButton(onClick = { editingBook = null }) { Text("Cancelar") } }
+                            )
+                        }
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
