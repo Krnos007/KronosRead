@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "documents")
-data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long, @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false, @ColumnInfo(defaultValue = "''") val collectionName: String = "", @ColumnInfo(defaultValue = "'Pendiente'") val readingStatus: String = "Pendiente", @ColumnInfo(defaultValue = "0") val lastOpenedAt: Long = 0L)
+data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long, @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false, @ColumnInfo(defaultValue = "''") val collectionName: String = "", @ColumnInfo(defaultValue = "'Pendiente'") val readingStatus: String = "Pendiente", @ColumnInfo(defaultValue = "0") val lastOpenedAt: Long = 0L, @ColumnInfo(defaultValue = "''") val author: String = "")
 
 @Entity(tableName = "reading_progress")
 data class ReadingProgressEntity(@PrimaryKey val documentId: String, val position: Int, val updatedAt: Long)
@@ -51,7 +51,7 @@ interface KronosReadDao {
     suspend fun deleteBookmark(bookmarkId: String)
 }
 
-@Database(entities = [DocumentEntity::class, ReadingProgressEntity::class, BookmarkEntity::class], version = 3, exportSchema = false)
+@Database(entities = [DocumentEntity::class, ReadingProgressEntity::class, BookmarkEntity::class], version = 4, exportSchema = false)
 abstract class KronosReadDatabase : RoomDatabase() {
     abstract fun kronosReadDao(): KronosReadDao
 
@@ -70,11 +70,17 @@ abstract class KronosReadDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE documents ADD COLUMN author TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile private var INSTANCE: KronosReadDatabase? = null
         fun getInstance(context: Context): KronosReadDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(context.applicationContext, KronosReadDatabase::class.java, "kronosread.db")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build().also { INSTANCE = it }
             }
     }
