@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
-import com.kronosempire.kronosread.translation.MlKitTranslationProvider
+import com.kronosempire.kronosread.translation.CachedTranslationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -281,7 +281,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         translationError = null
                                         translatedContent = null
                                         runCatching {
-                                            MlKitTranslationProvider().translate(content, sourceLanguage, targetLanguage)
+                                            CachedTranslationProvider(context).translate(content, sourceLanguage, targetLanguage)
                                         }.onSuccess { translatedContent = it }
                                             .onFailure { translationError = it.message ?: "No se pudo traducir el texto." }
                                         isTranslating = false
