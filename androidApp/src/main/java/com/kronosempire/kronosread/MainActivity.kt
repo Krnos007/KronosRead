@@ -171,7 +171,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         val filtered = books.filter { book ->
             val extension = book.localPath.substringAfterLast('.', "").uppercase()
             val matchesType = libraryFilter == "Todos" || extension == libraryFilter
-            val matchesSearch = libraryQuery.isBlank() || book.title.contains(libraryQuery.trim(), ignoreCase = true)
+            val matchesSearch = libraryQuery.isBlank() || book.title.contains(libraryQuery.trim(), ignoreCase = true) || book.author.contains(libraryQuery.trim(), ignoreCase = true)
             val matchesFavorite = !favoritesOnly || book.isFavorite
             val matchesStatus = statusFilter == "Todos" || book.readingStatus == statusFilter
             val matchesCollection = collectionFilter == "Todas" || book.collectionName == collectionFilter
@@ -550,7 +550,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
-                                        onCollection = { editingBook = book; editCollection = book.collectionName }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
+                                        onCollection = { editingBook = book; editCollection = book.collectionName }, onEditMetadata = { editingMetadataBook = book; editBookTitle = book.title; editBookAuthor = book.author }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
                                 }
                             }
                         }
