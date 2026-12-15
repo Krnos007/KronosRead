@@ -94,6 +94,12 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Eliminación con confirmación, borrando también progreso, marcadores y copia local.
 - Migración Room 2→3 que conserva los datos anteriores.
 
+## Comodidad tipográfica (v0.15.0)
+
+- Control de interlineado entre 1.2× y 2.0×.
+- Alineación izquierda, justificada o centrada.
+- Preferencias tipográficas persistentes entre sesiones.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -115,7 +121,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.14.0
+- Versión Android: 0.15.0
 
 ## Licencia
 

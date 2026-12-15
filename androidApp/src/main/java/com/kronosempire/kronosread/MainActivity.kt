@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
 import com.kronosempire.kronosread.translation.CachedTranslationProvider
@@ -65,6 +66,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var bookmarks by remember { mutableStateOf(emptyList<BookmarkEntity>()) }
     var searchQuery by remember { mutableStateOf("") }
     var fontSize by remember { mutableFloatStateOf(preferences.getFloat("fontSize", 18f)) }
+    var lineSpacing by remember { mutableFloatStateOf(preferences.getFloat("lineSpacing", 1.55f)) }
+    var textAlignment by remember { mutableStateOf(preferences.getString("textAlignment", "Justificado") ?: "Justificado") }
     var showReaderTools by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var libraryFilter by remember { mutableStateOf("Todos") }
@@ -516,6 +519,20 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 preferences.edit().putFloat("fontSize", fontSize).apply()
                             }) { Text("A+") }
                         }
+                        Text("Interlineado: ${lineSpacing}×", style = MaterialTheme.typography.labelMedium)
+                        Slider(value = lineSpacing, onValueChange = {
+                            lineSpacing = it
+                            preferences.edit().putFloat("lineSpacing", it).apply()
+                        }, valueRange = 1.2f..2.0f, steps = 7)
+                        Text("Alineación del texto", style = MaterialTheme.typography.labelMedium)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Izquierda", "Justificado", "Centrado").forEach { alignment ->
+                                FilterChip(selected = textAlignment == alignment, onClick = {
+                                    textAlignment = alignment
+                                    preferences.edit().putString("textAlignment", alignment).apply()
+                                }, label = { Text(alignment) })
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = sourceLanguage,
@@ -686,7 +703,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
                             PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth())
                         } else {
-                            Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * 1.55f).sp))
+                            Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
                         }
                     }
                 }
