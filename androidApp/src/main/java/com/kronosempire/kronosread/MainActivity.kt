@@ -181,7 +181,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         if (uri != null) scope.launch {
             runCatching {
                 val name = queryDisplayName(context, uri) ?: "Documento.txt"
-                require(name.substringAfterLast('.', "").lowercase() in setOf("txt", "epub", "pdf")) { "Formato no compatible. Importa TXT, EPUB o PDF." }
+                require(name.substringAfterLast('.', "").lowercase() in setOf("txt", "epub", "pdf", "docx")) { "Formato no compatible. Importa TXT, EPUB o PDF." }
                 val safeName = name.substringAfterLast('/').take(100)
                 val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
                 target.parentFile?.mkdirs()
@@ -210,7 +210,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         runCatching {
                             val name = queryDisplayName(context, uri) ?: "Libro"
                             val ext = name.substringAfterLast('.', "").lowercase()
-                            require(ext in setOf("txt", "epub", "pdf")) { "Formato no compatible: usa TXT, EPUB o PDF." }
+                            require(ext in setOf("txt", "epub", "pdf", "docx")) { "Formato no compatible: usa TXT, EPUB, PDF o DOCX." }
                             val safeName = name.substringAfterLast('/').take(100)
                             val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
                             target.parentFile?.mkdirs()
@@ -229,6 +229,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 runCatching {
                                     when (file.extension.lowercase()) {
                                         "epub" -> EpubTextExtractor.extract(file)
+                                        "docx" -> DocxTextExtractor.extract(file)
                                         "pdf" -> ""
                                         else -> file.readText()
                                     }
@@ -248,7 +249,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             runCatching {
                                 val name = queryDisplayName(context, uri) ?: "Libro"
                                 val ext = name.substringAfterLast('.', "").lowercase()
-                                require(ext in setOf("txt", "epub", "pdf")) { "Formato no compatible: usa TXT, EPUB o PDF." }
+                                require(ext in setOf("txt", "epub", "pdf", "docx")) { "Formato no compatible: usa TXT, EPUB, PDF o DOCX." }
                                 val safeName = name.substringAfterLast('/').take(100)
                                 val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
                                 target.parentFile?.mkdirs()
@@ -328,7 +329,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                     ExtendedFloatingActionButton(
                         text = { Text("Añadir libro") },
                         icon = { Text("+") },
-                        onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/octet-stream")) }
+                        onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream")) }
                     )
                 }
             }
@@ -381,10 +382,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             Text("Mi biblioteca", style = MaterialTheme.typography.titleLarge)
                             Text("${books.size} libros", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
-                        Text("${books.count { it.localPath.substringAfterLast('.', "").equals("epub", true) }} EPUB  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("pdf", true) }} PDF  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("txt", true) }} TXT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${books.count { it.localPath.substringAfterLast('.', "").equals("epub", true) }} EPUB  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("pdf", true) }} PDF  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("txt", true) }} TXT  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("docx", true) }} DOCX", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(value = libraryQuery, onValueChange = { libraryQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar por título") })
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Todos", "EPUB", "PDF", "TXT").forEach { type ->
+                            listOf("Todos", "EPUB", "PDF", "TXT", "DOCX").forEach { type ->
                                 FilterChip(selected = libraryFilter == type, onClick = { libraryFilter = type }, label = { Text(type) })
                             }
                             FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("★ Favoritos") })
@@ -432,6 +433,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                     val file = File(book.localPath)
                                                     when (file.extension.lowercase()) {
                                                         "epub" -> EpubTextExtractor.extract(file)
+                                        "docx" -> DocxTextExtractor.extract(file)
                                                         "pdf" -> ""
                                                         else -> file.readText()
                                                     }
@@ -455,6 +457,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                     val file = File(book.localPath)
                                                     when (file.extension.lowercase()) {
                                                         "epub" -> EpubTextExtractor.extract(file)
+                                        "docx" -> DocxTextExtractor.extract(file)
                                                         "pdf" -> ""
                                                         else -> file.readText()
                                                     }
@@ -667,7 +670,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                             if (book != null) scope.launch {
                                                 content = withContext(Dispatchers.IO) {
                                                     val file = File(book.localPath)
-                                                    runCatching { when (file.extension.lowercase()) { "epub" -> EpubTextExtractor.extract(file); "pdf" -> ""; else -> file.readText() } }.getOrDefault("")
+                                                    runCatching { when (file.extension.lowercase()) { "epub" -> EpubTextExtractor.extract(file)
+                                        "docx" -> DocxTextExtractor.extract(file); "pdf" -> ""; else -> file.readText() } }.getOrDefault("")
                                                 }
                                                 regexPreviewText = null
                                                 processingStatus = "Texto original restaurado."
