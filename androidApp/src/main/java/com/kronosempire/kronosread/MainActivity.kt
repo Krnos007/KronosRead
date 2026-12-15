@@ -63,7 +63,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class LoadedBookContent(val text: String, val chapters: List<EpubChapter>)
+private data class LoadedBookContent(val text: String, val chapters: List<EpubChapter>, val usePdfRenderer: Boolean = false)
+
+private suspend fun extractBookContent(context: Context, file: File): LoadedBookContent = withContext(Dispatchers.IO) {
+    require(file.isFile && file.canRead()) { "El archivo no existe o KronosRead no puede leerlo." }
+    when (file.extension.lowercase()) {
+        "epub" -> {
+            val chapters = EpubTextExtractor.extractChapters(file)
+            LoadedBookContent(chapters.joinToString("\n\n") { it.text }, chapters)
+        }
+        "docx" -> LoadedBookContent(DocxTextExtractor.extract(file), emptyList())
+        "pdf" -> {
+            val text = runCatching { PdfTextExtractor.extract(context, file) }.getOrNull().orEmpty().trim()
+            if (text.isNotBlank()) LoadedBookContent(text, emptyList())
+            else LoadedBookContent("", emptyList(), usePdfRenderer = true)
+        }
+        "txt" -> {
+            val text = file.readText(Charsets.UTF_8).removePrefix("\uFEFF").trim()
+            require(text.isNotBlank()) { "El archivo de texto está vacío o no contiene texto legible." }
+            LoadedBookContent(text, emptyList())
+        }
+        else -> error("Formato no compatible. Usa EPUB, PDF, TXT o DOCX.")
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,6 +95,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var books by remember { mutableStateOf(emptyList<DocumentEntity>()) }
     var selected by remember { mutableStateOf<DocumentEntity?>(null) }
     var content by remember { mutableStateOf("") }
+    var isLoadingContent by remember { mutableStateOf(false) }
+    var contentLoadError by remember { mutableStateOf<String?>(null) }
+    var pdfUseVisualReader by remember { mutableStateOf(false) }
     var epubChapters by remember { mutableStateOf(emptyList<EpubChapter>()) }
     var chapterMenuOpen by remember { mutableStateOf(false) }
     var readerTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -312,25 +337,21 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             entity
                         }.onSuccess { entity ->
                             selected = entity
-                            val loaded = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    val file = File(entity.localPath)
-                                    if (file.extension.equals("epub", ignoreCase = true)) {
-                                        val chapters = EpubTextExtractor.extractChapters(file)
-                                        LoadedBookContent(chapters.joinToString("\n\n") { it.text }, chapters)
-                                    } else {
-                                        val text = when (file.extension.lowercase()) {
-                                            "docx" -> DocxTextExtractor.extract(file)
-                                            "pdf" -> ""
-                                            else -> file.readText()
-                                        }
-                                        LoadedBookContent(text, emptyList())
-                                    }
-                                }.getOrElse { LoadedBookContent("No se pudo abrir el documento: ${it.message}", emptyList()) }
-                            }
+                            isLoadingContent = true
+                            contentLoadError = null
+                            val loaded = runCatching { extractBookContent(context, File(entity.localPath)) }
                             readerTextLayout = null
-                            content = loaded.text
-                            epubChapters = loaded.chapters
+                            loaded.onSuccess {
+                                content = it.text
+                                epubChapters = it.chapters
+                                pdfUseVisualReader = it.usePdfRenderer
+                            }.onFailure {
+                                content = ""
+                                epubChapters = emptyList()
+                                pdfUseVisualReader = false
+                                contentLoadError = it.message ?: "No se pudo extraer el texto del documento."
+                            }
+                            isLoadingContent = false
                         }.onFailure { importError = it.message ?: "No se pudo importar el archivo." }
                     }
                 }) { Text("Abrir") }
@@ -538,25 +559,21 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
                                         selected = book
                                         scope.launch {
-                                            val loaded = withContext(Dispatchers.IO) {
-                                                runCatching {
-                                                    val file = File(book.localPath)
-                                                    if (file.extension.equals("epub", ignoreCase = true)) {
-                                                        val chapters = EpubTextExtractor.extractChapters(file)
-                                                        LoadedBookContent(chapters.joinToString("\n\n") { it.text }, chapters)
-                                                    } else {
-                                                        val text = when (file.extension.lowercase()) {
-                                                            "docx" -> DocxTextExtractor.extract(file)
-                                                            "pdf" -> ""
-                                                            else -> file.readText()
-                                                        }
-                                                        LoadedBookContent(text, emptyList())
-                                                    }
-                                                }.getOrElse { LoadedBookContent("No se pudo abrir el documento.", emptyList()) }
-                                            }
+                                            isLoadingContent = true
+                                            contentLoadError = null
+                                            content = ""
+                                            val loaded = runCatching { extractBookContent(context, File(book.localPath)) }
                                             readerTextLayout = null
-                                            content = loaded.text
-                                            epubChapters = loaded.chapters
+                                            loaded.onSuccess {
+                                                content = it.text
+                                                epubChapters = it.chapters
+                                                pdfUseVisualReader = it.usePdfRenderer
+                                            }.onFailure {
+                                                contentLoadError = it.message ?: "No se pudo extraer el texto del documento."
+                                                epubChapters = emptyList()
+                                                pdfUseVisualReader = false
+                                            }
+                                            isLoadingContent = false
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
@@ -571,25 +588,21 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
                                         selected = book
                                         scope.launch {
-                                            val loaded = withContext(Dispatchers.IO) {
-                                                runCatching {
-                                                    val file = File(book.localPath)
-                                                    if (file.extension.equals("epub", ignoreCase = true)) {
-                                                        val chapters = EpubTextExtractor.extractChapters(file)
-                                                        LoadedBookContent(chapters.joinToString("\n\n") { it.text }, chapters)
-                                                    } else {
-                                                        val text = when (file.extension.lowercase()) {
-                                                            "docx" -> DocxTextExtractor.extract(file)
-                                                            "pdf" -> ""
-                                                            else -> file.readText()
-                                                        }
-                                                        LoadedBookContent(text, emptyList())
-                                                    }
-                                                }.getOrElse { LoadedBookContent("No se pudo abrir el documento.", emptyList()) }
-                                            }
+                                            isLoadingContent = true
+                                            contentLoadError = null
+                                            content = ""
+                                            val loaded = runCatching { extractBookContent(context, File(book.localPath)) }
                                             readerTextLayout = null
-                                            content = loaded.text
-                                            epubChapters = loaded.chapters
+                                            loaded.onSuccess {
+                                                content = it.text
+                                                epubChapters = it.chapters
+                                                pdfUseVisualReader = it.usePdfRenderer
+                                            }.onFailure {
+                                                contentLoadError = it.message ?: "No se pudo extraer el texto del documento."
+                                                epubChapters = emptyList()
+                                                pdfUseVisualReader = false
+                                            }
+                                            isLoadingContent = false
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
@@ -597,7 +610,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.23.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.25.0", style = MaterialTheme.typography.labelSmall)
                         if (editingMetadataBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingMetadataBook = null },
@@ -894,7 +907,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 content = withContext(Dispatchers.IO) {
                                                     val file = File(book.localPath)
                                                     runCatching { when (file.extension.lowercase()) { "epub" -> EpubTextExtractor.extract(file)
-                                                        "docx" -> DocxTextExtractor.extract(file); "pdf" -> ""; else -> file.readText() } }.getOrDefault("")
+                                                        "docx" -> DocxTextExtractor.extract(file); "pdf" -> PdfTextExtractor.extract(context, file); else -> file.readText(Charsets.UTF_8) } }.getOrDefault("")
                                                 }
                                                 regexPreviewText = null
                                                 processingStatus = "Texto original restaurado."
@@ -937,7 +950,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
+                            if (pdfUseVisualReader && selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
                                 PdfReader(
                                     file = File(selected!!.localPath),
                                     modifier = Modifier.fillMaxSize(),
@@ -951,7 +964,13 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     }
                                 )
                             } else {
-                                Text(content, Modifier.fillMaxSize().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
+                                when {
+                                    isLoadingContent -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text("Preparando texto para leer…") } }
+                                    contentLoadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text(contentLoadError.orEmpty(), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error) }
+                                    pdfUseVisualReader -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Este PDF no contiene texto seleccionable. Se muestra como documento visual; para convertirlo hace falta OCR.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth(), pdfInitialPage, onPageChanged = { page -> pdfCurrentPage = page; val book = selected; if (book != null && pdfProgressReady) scope.launch { dao.saveProgress(ReadingProgressEntity(book.id, page, System.currentTimeMillis())) } }) }
+                                    content.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text("No se encontró texto legible en este archivo.", Modifier.padding(24.dp)) }
+                                    else -> Text(content, Modifier.fillMaxSize().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
+                                }
                             }
                             if (warmLightIntensity > 0f) {
                                 Box(Modifier.matchParentSize().background(Color(0xFFFFC56B).copy(alpha = warmLightIntensity)))
