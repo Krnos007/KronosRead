@@ -9,6 +9,7 @@
 - **0.7.0** Cleaning, substitutions, contextual filters and reversible processing variants.
 - **0.17.0** Reset reader/TTS state between books and restore scroll position safely.
 - **0.18.0** DOCX text extraction from Word Open XML packages.
+- **0.18.1** DOCX MIME registration for Android Open with/Share intents.
 - **1.0.0** Accessibility, backup/restore, performance and security review.
 
 Each release must be built and tested in CI before being described as installable.
