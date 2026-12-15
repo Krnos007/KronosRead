@@ -11,7 +11,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -68,6 +71,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var editingBook by remember { mutableStateOf<DocumentEntity?>(null) }
     var editCollection by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(true) }
+    var gridMode by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -362,64 +366,58 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text("${visibleBooks.size} resultado(s)", style = MaterialTheme.typography.labelMedium)
-                            TextButton(onClick = { newestFirst = !newestFirst }) { Text(if (newestFirst) "Más recientes ↓" else "Más antiguos ↑") }
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                TextButton(onClick = { newestFirst = !newestFirst }) { Text(if (newestFirst) "Recientes ↓" else "Antiguos ↑") }
+                                TextButton(onClick = { gridMode = !gridMode }) { Text(if (gridMode) "☰ Lista" else "▦ Cuadrícula") }
+                            }
                         }
                         if (books.isEmpty()) Text("Tu biblioteca está vacía. Importa un EPUB, PDF o TXT para empezar a leer.")
                         else if (visibleBooks.isEmpty()) Text("No hay libros que coincidan con la búsqueda o el tipo seleccionado.")
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(visibleBooks, key = { it.id }) { book ->
-                                Card(Modifier.fillMaxWidth().clickable {
-                                    selected = book
-                                    scope.launch {
-                                        content = withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                val file = File(book.localPath)
-                                                when (file.extension.lowercase()) {
-                                                    "epub" -> EpubTextExtractor.extract(file)
-                                                    "pdf" -> ""
-                                                    else -> file.readText()
-                                                }
-                                            }.getOrElse { "No se pudo abrir el documento: ${it.message ?: "formato no compatible"}" }
-                                        }
-                                    }
-                                }) {
-                                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
-                                                Text(book.localPath.substringAfterLast('.', "archivo").uppercase(),
-                                                    Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                            }
-                                            Text(book.readingStatus, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                            if (book.collectionName.isNotBlank()) Text("· " + book.collectionName, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                            TextButton(onClick = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } }) {
-                                                Text(if (book.isFavorite) "★ Favorito" else "☆ Favorito")
-                                            }
-                                            var menuOpen by remember(book.id) { mutableStateOf(false) }
-                                            Box {
-                                                TextButton(onClick = { menuOpen = true }) { Text("Organizar") }
-                                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                                    listOf("Pendiente", "Leyendo", "Terminado").forEach { status ->
-                                                        DropdownMenuItem(text = { Text(status) }, onClick = {
-                                                            menuOpen = false
-                                                            scope.launch { dao.updateDocument(book.copy(readingStatus = status)) }
-                                                        })
+
+                        if (!gridMode) {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(visibleBooks, key = { it.id }) { book ->
+                                    LibraryBookCard(book, onOpen = {
+                                        selected = book
+                                        scope.launch {
+                                            content = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    val file = File(book.localPath)
+                                                    when (file.extension.lowercase()) {
+                                                        "epub" -> EpubTextExtractor.extract(file)
+                                                        "pdf" -> ""
+                                                        else -> file.readText()
                                                     }
-                                                    DropdownMenuItem(text = { Text("Asignar colección…") }, onClick = {
-                                                        menuOpen = false
-                                                        editingBook = book
-                                                        editCollection = book.collectionName
-                                                    })
-                                                }
+                                                }.getOrElse { "No se pudo abrir el documento." }
                                             }
                                         }
-                                    }
+                                    }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
+                                        onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
+                                        onCollection = { editingBook = book; editCollection = book.collectionName })
+                                }
+                            }
+                        } else {
+                            LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(visibleBooks, key = { it.id }) { book ->
+                                    LibraryBookCard(book, onOpen = {
+                                        selected = book
+                                        scope.launch {
+                                            content = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    val file = File(book.localPath)
+                                                    when (file.extension.lowercase()) {
+                                                        "epub" -> EpubTextExtractor.extract(file)
+                                                        "pdf" -> ""
+                                                        else -> file.readText()
+                                                    }
+                                                }.getOrElse { "No se pudo abrir el documento." }
+                                            }
+                                        }
+                                    }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
+                                        onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
+                                        onCollection = { editingBook = book; editCollection = book.collectionName })
                                 }
                             }
                         }
@@ -646,6 +644,34 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         }
     }
 }
+
+@Composable
+private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite: () -> Unit, onStatus: (String) -> Unit, onCollection: () -> Unit) {
+    var menuOpen by remember(book.id) { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 3)
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+                Text(book.localPath.substringAfterLast('.', "archivo").uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            Text(book.readingStatus, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (book.collectionName.isNotBlank()) Text(book.collectionName, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onFavorite) { Text(if (book.isFavorite) "★" else "☆") }
+                Box {
+                    TextButton(onClick = { menuOpen = true }) { Text("⋮") }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        listOf("Pendiente", "Leyendo", "Terminado").forEach { status ->
+                            DropdownMenuItem(text = { Text(status) }, onClick = { menuOpen = false; onStatus(status) })
+                        }
+                        DropdownMenuItem(text = { Text("Asignar colección…") }, onClick = { menuOpen = false; onCollection() })
+                    }
+                }
+            }
+        }
+    }
+}
+
 
 private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
