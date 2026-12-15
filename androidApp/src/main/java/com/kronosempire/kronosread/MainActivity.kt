@@ -34,6 +34,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -107,6 +109,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var speechPosition by remember { mutableIntStateOf(0) }
     var speechRate by remember { mutableFloatStateOf(1.0f) }
     var speechPitch by remember { mutableFloatStateOf(1.0f) }
+    var sleepTimerActive by remember { mutableStateOf(false) }
+    var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var sleepTimerJob by remember { mutableStateOf<Job?>(null) }
     var speechError by remember { mutableStateOf<String?>(null) }
     var showProcessing by remember { mutableStateOf(false) }
     var regexPattern by remember { mutableStateOf("") }
@@ -126,7 +131,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         )
     }
     DisposableEffect(speechController) {
-        onDispose { speechController.close() }
+        onDispose {
+            sleepTimerJob?.cancel()
+            speechController.close()
+        }
     }
     LaunchedEffect(speechRate, speechPitch) {
         speechController.setRate(speechRate)
@@ -685,6 +693,41 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 Slider(value = speechRate, onValueChange = { speechRate = it }, valueRange = 0.5f..2.0f)
                                 Text("Tono: " + speechPitch.toString())
                                 Slider(value = speechPitch, onValueChange = { speechPitch = it }, valueRange = 0.7f..1.5f)
+                                Divider()
+                                Text("Temporizador de sueño", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (sleepTimerActive) "La lectura se detendrá en ${sleepTimerMinutes} minutos."
+                                    else "Detener automáticamente la voz después del tiempo elegido.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(15, 30, 45, 60).forEach { minutes ->
+                                        OutlinedButton(
+                                            enabled = speechReady,
+                                            onClick = {
+                                                sleepTimerJob?.cancel()
+                                                sleepTimerMinutes = minutes
+                                                sleepTimerActive = true
+                                                sleepTimerJob = scope.launch {
+                                                    delay(minutes * 60_000L)
+                                                    speechController.stop()
+                                                    sleepTimerActive = false
+                                                    sleepTimerMinutes = 0
+                                                    sleepTimerJob = null
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) { Text("${minutes} min") }
+                                    }
+                                }
+                                if (sleepTimerActive) {
+                                    TextButton(onClick = {
+                                        sleepTimerJob?.cancel()
+                                        sleepTimerJob = null
+                                        sleepTimerActive = false
+                                        sleepTimerMinutes = 0
+                                    }) { Text("Cancelar temporizador") }
+                                }
                                 if (speechError != null) {
                                     Text(speechError.orEmpty(), color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall)
