@@ -439,6 +439,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(visibleBooks, key = { it.id }) { book ->
                                     LibraryBookCard(book, onOpen = {
+                                        scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
                                         selected = book
                                         scope.launch {
                                             content = withContext(Dispatchers.IO) {
