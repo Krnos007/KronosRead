@@ -16,7 +16,7 @@ internal class AndroidSpeechController(
     private val onReady: (Boolean) -> Unit,
     private val onSpeakingChanged: (Boolean) -> Unit,
     private val onProgress: (Int) -> Unit,
-    private val onError: (String) -> Unit,
+    private val reportError: (String) -> Unit,
 ) {
     private data class ChunkInfo(val generation: Int, val start: Int, val length: Int)
 
@@ -54,7 +54,7 @@ internal class AndroidSpeechController(
                     override fun onError(utteranceId: String?) {
                         utterances.remove(utteranceId)
                         onSpeakingChanged(false)
-                        onError("El motor de voz no pudo leer este fragmento.")
+                        reportError("El motor de voz no pudo leer este fragmento.")
                     }
 
                     override fun onError(utteranceId: String?, errorCode: Int) {
