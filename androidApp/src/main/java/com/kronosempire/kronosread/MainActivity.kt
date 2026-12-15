@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -28,15 +29,22 @@ import java.io.File
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
+    private val incomingUri = mutableStateOf<Uri?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { KronosReadApp(this) }
+        incomingUri.value = intent?.data ?: intent?.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
+        setContent { KronosReadApp(this, incomingUri.value) { incomingUri.value = null } }
+    }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incomingUri.value = intent.data ?: intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KronosReadApp(context: Context) {
+private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsumed: () -> Unit) {
     val dao = remember { KronosReadDatabase.getInstance(context).kronosReadDao() }
     val scope = rememberCoroutineScope()
     var books by remember { mutableStateOf(emptyList<DocumentEntity>()) }
@@ -44,7 +52,12 @@ private fun KronosReadApp(context: Context) {
     var content by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(emptyList<BookmarkEntity>()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var fontSize by remember { mutableFloatStateOf(18f) }
     val scrollState = rememberScrollState()
+    var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
+    var importError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
 
     LaunchedEffect(Unit) { dao.observeDocuments().collectLatest { books = it } }
     LaunchedEffect(selected?.id) {
@@ -75,6 +88,7 @@ private fun KronosReadApp(context: Context) {
         if (uri != null) scope.launch {
             runCatching {
                 val name = queryDisplayName(context, uri) ?: "Documento.txt"
+                require(name.substringAfterLast('.', "").lowercase() in setOf("txt", "epub", "pdf")) { "Formato no compatible. Importa TXT, EPUB o PDF." }
                 val safeName = name.substringAfterLast('/').take(100)
                 val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
                 target.parentFile?.mkdirs()
@@ -88,6 +102,82 @@ private fun KronosReadApp(context: Context) {
         }
     }
 
+
+    if (pendingIncoming != null) {
+        AlertDialog(
+            onDismissRequest = { pendingIncoming = null; onIncomingConsumed() },
+            title = { Text("Añadir a KronosRead") },
+            text = { Text("¿Qué quieres hacer con este archivo? Se guardará en tu biblioteca para tenerlo disponible sin conexión.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = pendingIncoming ?: return@TextButton
+                    pendingIncoming = null
+                    onIncomingConsumed()
+                    scope.launch {
+                        runCatching {
+                            val name = queryDisplayName(context, uri) ?: "Libro"
+                            val ext = name.substringAfterLast('.', "").lowercase()
+                            require(ext in setOf("txt", "epub", "pdf")) { "Formato no compatible: usa TXT, EPUB o PDF." }
+                            val safeName = name.substringAfterLast('/').take(100)
+                            val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
+                            target.parentFile?.mkdirs()
+                            withContext(Dispatchers.IO) {
+                                context.contentResolver.openInputStream(uri)?.use { input ->
+                                    target.outputStream().use(input::copyTo)
+                                } ?: error("No se pudo leer el archivo compartido.")
+                            }
+                            val entity = DocumentEntity(UUID.randomUUID().toString(), safeName, target.absolutePath, System.currentTimeMillis())
+                            dao.insertDocument(entity)
+                            entity
+                        }.onSuccess { entity ->
+                            selected = entity
+                            content = withContext(Dispatchers.IO) {
+                                val file = File(entity.localPath)
+                                runCatching {
+                                    when (file.extension.lowercase()) {
+                                        "epub" -> EpubTextExtractor.extract(file)
+                                        "pdf" -> ""
+                                        else -> file.readText()
+                                    }
+                                }.getOrElse { "No se pudo abrir el documento: ${it.message}" }
+                            }
+                        }.onFailure { importError = it.message ?: "No se pudo importar el archivo." }
+                    }
+                }) { Text("Abrir") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        val uri = pendingIncoming ?: return@TextButton
+                        pendingIncoming = null
+                        onIncomingConsumed()
+                        scope.launch {
+                            runCatching {
+                                val name = queryDisplayName(context, uri) ?: "Libro"
+                                val ext = name.substringAfterLast('.', "").lowercase()
+                                require(ext in setOf("txt", "epub", "pdf")) { "Formato no compatible: usa TXT, EPUB o PDF." }
+                                val safeName = name.substringAfterLast('/').take(100)
+                                val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
+                                target.parentFile?.mkdirs()
+                                withContext(Dispatchers.IO) {
+                                    context.contentResolver.openInputStream(uri)?.use { input ->
+                                        target.outputStream().use(input::copyTo)
+                                    } ?: error("No se pudo leer el archivo compartido.")
+                                }
+                                dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), safeName, target.absolutePath, System.currentTimeMillis()))
+                            }.onFailure { importError = it.message ?: "No se pudo agregar el archivo." }
+                        }
+                    }) { Text("Agregar") }
+                    TextButton(onClick = { pendingIncoming = null; onIncomingConsumed() }) { Text("Cancelar") }
+                }
+            }
+        )
+    }
+    if (importError != null) {
+        AlertDialog(onDismissRequest = { importError = null }, title = { Text("No se pudo importar") },
+            text = { Text(importError.orEmpty()) }, confirmButton = { TextButton(onClick = { importError = null }) { Text("Aceptar") } })
+    }
+
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
         Scaffold(topBar = {
             TopAppBar(title = { Text(selected?.title ?: "KronosRead") }, actions = {
@@ -98,18 +188,25 @@ private fun KronosReadApp(context: Context) {
                 if (selected == null) {
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Tu imperio de lectura, offline y sin límites.", style = MaterialTheme.typography.titleMedium)
-                        Button(onClick = { picker.launch(arrayOf("text/plain", "text/*")) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Importar archivo TXT")
+                        Button(onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Importar TXT, EPUB o PDF")
                         }
                         Text("Mi biblioteca (${books.size})", style = MaterialTheme.typography.titleLarge)
-                        if (books.isEmpty()) Text("Todavía no hay libros. Importa un archivo TXT para comenzar.")
+                        if (books.isEmpty()) Text("Todavía no hay libros. Importa un archivo TXT, EPUB o PDF para comenzar.")
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(books, key = { it.id }) { book ->
                                 Card(Modifier.fillMaxWidth().clickable {
                                     selected = book
                                     scope.launch {
                                         content = withContext(Dispatchers.IO) {
-                                            runCatching { File(book.localPath).readText() }.getOrDefault("No se pudo abrir este archivo.")
+                                            runCatching {
+                                                val file = File(book.localPath)
+                                                when (file.extension.lowercase()) {
+                                                    "epub" -> EpubTextExtractor.extract(file)
+                                                    "pdf" -> ""
+                                                    else -> file.readText()
+                                                }
+                                            }.getOrElse { "No se pudo abrir el documento: ${it.message ?: "formato no compatible"}" }
                                         }
                                     }
                                 }) {
@@ -120,7 +217,7 @@ private fun KronosReadApp(context: Context) {
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.2.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.3.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,6 +235,16 @@ private fun KronosReadApp(context: Context) {
                                 } }
                             }) { Text("Marcar") }
                         }
+                        OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar en este libro") })
+                        if (searchQuery.isNotBlank()) {
+                            val hits = Regex(Regex.escape(searchQuery), RegexOption.IGNORE_CASE).findAll(content).count()
+                            Text("$hits coincidencia(s)", style = MaterialTheme.typography.labelSmall)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("Tamaño ${fontSize.toInt()} sp")
+                            TextButton(onClick = { fontSize = (fontSize - 1f).coerceAtLeast(12f) }) { Text("A−") }
+                            TextButton(onClick = { fontSize = (fontSize + 1f).coerceAtMost(32f) }) { Text("A+") }
+                        }
                         Text("Marcadores (${bookmarks.size})", style = MaterialTheme.typography.titleSmall)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
                             items(bookmarks, key = { it.id }) { mark ->
@@ -149,7 +256,11 @@ private fun KronosReadApp(context: Context) {
                                 }
                             }
                         }
-                        Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge)
+                        if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
+                            PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth())
+                        } else {
+                            Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp))
+                        }
                     }
                 }
             }
