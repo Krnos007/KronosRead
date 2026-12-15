@@ -10,6 +10,7 @@ KronosRead es un lector Android gratuito y offline-first.
 - Proyecto Gradle con `androidApp` y `kronosread-shared`.
 - Importación y lectura local de archivos TXT y DOCX (Word moderno).
 - Importación de EPUB y extracción offline de capítulos XHTML/HTML.
+- Importación de DOCX por selector Android y recepción directa mediante «Abrir con»/«Compartir».
 - Recepción de archivos desde Android mediante «Abrir con» y «Compartir» para TXT, EPUB, PDF y DOCX.
 - Diálogo con acciones «Abrir» (guardar y entrar al documento) y «Agregar» (guardar sin abrir).
 - Biblioteca persistente mediante Room en `kronosread.db`.
@@ -49,8 +50,8 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 ## Biblioteca principal (v0.8.0)
 
 - Listado local de libros importados.
-- Contadores por formato EPUB, PDF y TXT.
-- Búsqueda por título, filtros por EPUB/PDF/TXT y orden por fecha de importación.
+- Contadores por formato EPUB, PDF, TXT y DOCX.
+- Búsqueda por título, filtros por EPUB/PDF/TXT/DOCX y orden por fecha de importación.
 - Tocar un libro abre directamente el lector.
 
 ## Biblioteca inteligente (v0.10.0)
@@ -87,13 +88,6 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Eliminación con confirmación, borrando también progreso, marcadores y copia local.
 - Migración Room 2→3 que conserva registros anteriores.
 
-## Gestión y actividad de biblioteca (v0.14.0)
-
-- Orden por última lectura, fecha de incorporación o título.
-- Al abrir un libro se actualiza su última lectura y pasa a «Leyendo» si estaba pendiente.
-- Eliminación con confirmación, borrando también progreso, marcadores y copia local.
-- Migración Room 2→3 que conserva los datos anteriores.
-
 ## Comodidad tipográfica (v0.15.0)
 
 - Control de interlineado entre 1.2× y 2.0×.
@@ -119,6 +113,11 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Conserva párrafos, saltos de línea y tabulaciones básicas.
 - No modifica el archivo original ni pretende conservar el diseño visual complejo de Word.
 
+## Compatibilidad DOCX (v0.18.1)
+
+- El filtro MIME de Android reconoce archivos `.docx` al compartirlos o abrirlos desde otras aplicaciones.
+- La extracción sigue siendo de texto; no conserva la maquetación visual avanzada de Word.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF/DOCX, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -140,7 +139,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.18.0
+- Versión Android: 0.18.1
 
 ## Licencia
 
