@@ -416,6 +416,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(visibleBooks, key = { it.id }) { book ->
                                     LibraryBookCard(book, onOpen = {
+                                        scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
                                         selected = book
                                         scope.launch {
                                             content = withContext(Dispatchers.IO) {
@@ -453,11 +454,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
-                                        onCollection = { editingBook = book; editCollection = book.collectionName })
+                                        onCollection = { editingBook = book; editCollection = book.collectionName }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.10.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.14.0", style = MaterialTheme.typography.labelSmall)
                         if (editingBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingBook = null },
