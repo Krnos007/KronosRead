@@ -118,6 +118,13 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - El filtro MIME de Android reconoce archivos `.docx` al compartirlos o abrirlos desde otras aplicaciones.
 - La extracción sigue siendo de texto; no conserva la maquetación visual avanzada de Word.
 
+## Importación externa sin abrir el lector (v0.18.2)
+
+- Al recibir un archivo desde otra aplicación, se ofrecen «Abrir» y «Agregar en segundo plano».
+- «Abrir» importa el archivo y entra directamente al lector.
+- «Agregar en segundo plano» copia el archivo a la biblioteca privada, guarda su registro en Room y cierra la actividad para regresar a la aplicación anterior sin entrar al lector.
+- Si la importación falla, se muestra el error y la actividad permanece disponible para corregirlo.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF/DOCX, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -139,7 +146,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.18.1
+- Versión Android: 0.18.2
 
 ## Licencia
 
