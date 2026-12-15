@@ -8,29 +8,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kronosempire.kronosread.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -41,66 +32,109 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class LocalBook(val id: String, val title: String, val path: String)
-
 @OptIn(ExperimentalMaterial3Api::class)
-@androidx.compose.runtime.Composable
+@Composable
 private fun KronosReadApp(context: Context) {
-    val books = remember { mutableStateListOf<LocalBook>().apply { addAll(loadBooks(context)) } }
-    var selected by remember { mutableStateOf<LocalBook?>(null) }
+    val dao = remember { KronosReadDatabase.getInstance(context).kronosReadDao() }
+    val scope = rememberCoroutineScope()
+    var books by remember { mutableStateOf(emptyList<DocumentEntity>()) }
+    var selected by remember { mutableStateOf<DocumentEntity?>(null) }
     var content by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(false) }
+    var bookmarks by remember { mutableStateOf(emptyList<BookmarkEntity>()) }
+    val scrollState = rememberScrollState()
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                val name = queryDisplayName(context, uri) ?: "Documento-${books.size + 1}.txt"
-                val safeName = name.substringAfterLast('/').take(100)
-                val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
-                target.parentFile?.mkdirs()
-                context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use(input::copyTo) }
-                val book = LocalBook(UUID.randomUUID().toString(), safeName, target.absolutePath)
-                books.add(book)
-                saveBooks(context, books)
+    LaunchedEffect(Unit) { dao.observeDocuments().collectLatest { books = it } }
+    LaunchedEffect(selected?.id) {
+        val book = selected ?: return@LaunchedEffect
+        dao.observeBookmarks(book.id).collectLatest { bookmarks = it }
+    }
+    LaunchedEffect(selected?.id, content) {
+        val book = selected ?: return@LaunchedEffect
+        if (content.isNotEmpty()) {
+            val progress = dao.getProgress(book.id)
+            if (progress != null) {
+                androidx.compose.runtime.withFrameNanos { }
+                scrollState.scrollTo(progress.position.coerceAtLeast(0))
             }
         }
     }
 
-    MaterialTheme(colorScheme = if (darkMode) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val name = queryDisplayName(context, uri) ?: "Documento.txt"
+                val safeName = name.substringAfterLast('/').take(100)
+                val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
+                target.parentFile?.mkdirs()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        target.outputStream().use(input::copyTo)
+                    } ?: error("No se pudo leer el archivo.")
+                }
+                dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), safeName, target.absolutePath, System.currentTimeMillis()))
+            }
+        }
+    }
+
+    MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
         Scaffold(topBar = {
-            TopAppBar(title = { Text(if (selected == null) "KronosRead" else selected!!.title) }, actions = {
-                Text(if (darkMode) "Noche" else "Día", modifier = Modifier.clickable { darkMode = !darkMode }.padding(12.dp))
+            TopAppBar(title = { Text(selected?.title ?: "KronosRead") }, actions = {
+                Text(if (darkMode) "Noche" else "Día", Modifier.clickable { darkMode = !darkMode }.padding(12.dp))
             })
         }) { padding ->
             Surface(Modifier.fillMaxSize().padding(padding)) {
                 if (selected == null) {
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Tu imperio de lectura, offline y sin límites.", style = MaterialTheme.typography.titleMedium)
-                        Button(onClick = { picker.launch(arrayOf("text/plain", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Importar archivo TXT") }
+                        Button(onClick = { picker.launch(arrayOf("text/plain", "text/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Importar archivo TXT")
+                        }
                         Text("Mi biblioteca (${books.size})", style = MaterialTheme.typography.titleLarge)
                         if (books.isEmpty()) Text("Todavía no hay libros. Importa un archivo TXT para comenzar.")
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(books, key = { it.id }) { book ->
                                 Card(Modifier.fillMaxWidth().clickable {
                                     selected = book
-                                    content = runCatching { File(book.path).readText() }.getOrDefault("No se pudo abrir este archivo.")
+                                    scope.launch {
+                                        content = withContext(Dispatchers.IO) {
+                                            runCatching { File(book.localPath).readText() }.getOrDefault("No se pudo abrir este archivo.")
+                                        }
+                                    }
                                 }) {
                                     Column(Modifier.padding(16.dp)) {
                                         Text(book.title, style = MaterialTheme.typography.titleMedium)
-                                        Text("Archivo local · Disponible sin conexión", style = MaterialTheme.typography.bodySmall)
+                                        Text("Guardado en el dispositivo · Sin conexión", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.1.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.2.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
-                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(onClick = { selected = null }) { Text("Biblioteca") }
-                            Button(onClick = { selected?.let { saveProgress(context, it.id, 0) } }) { Text("Guardar progreso") }
+                            Button(onClick = {
+                                selected?.let { book -> scope.launch {
+                                    dao.saveProgress(ReadingProgressEntity(book.id, scrollState.value, System.currentTimeMillis()))
+                                } }
+                            }) { Text("Guardar progreso") }
+                            Button(onClick = {
+                                selected?.let { book -> scope.launch {
+                                    dao.insertBookmark(BookmarkEntity(UUID.randomUUID().toString(), book.id, scrollState.value,
+                                        "Marcador ${bookmarks.size + 1}", System.currentTimeMillis()))
+                                } }
+                            }) { Text("Marcar") }
                         }
-                        LazyColumn { item { Text(content, style = MaterialTheme.typography.bodyLarge) } }
+                        Text("Marcadores (${bookmarks.size})", style = MaterialTheme.typography.titleSmall)
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
+                            items(bookmarks, key = { it.id }) { mark ->
+                                Text("${mark.label} · posición ${mark.position}",
+                                    Modifier.fillMaxWidth().clickable { scope.launch { scrollState.scrollTo(mark.position) } }.padding(6.dp))
+                            }
+                        }
+                        Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
@@ -113,20 +147,3 @@ private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching 
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }
 }.getOrNull()
-
-private fun loadBooks(context: Context): List<LocalBook> {
-    val prefs = context.getSharedPreferences("kronosread_library", Context.MODE_PRIVATE)
-    return prefs.getStringSet("books", emptySet()).orEmpty().mapNotNull { row ->
-        val parts = row.split("|", limit = 3)
-        if (parts.size == 3 && File(parts[2]).exists()) LocalBook(parts[0], parts[1], parts[2]) else null
-    }
-}
-
-private fun saveBooks(context: Context, books: List<LocalBook>) {
-    val rows = books.map { "${it.id}|${it.title.replace("|", "_")}|${it.path}" }.toSet()
-    context.getSharedPreferences("kronosread_library", Context.MODE_PRIVATE).edit().putStringSet("books", rows).apply()
-}
-
-private fun saveProgress(context: Context, id: String, position: Int) {
-    context.getSharedPreferences("kronosread_progress", Context.MODE_PRIVATE).edit().putInt(id, position).apply()
-}

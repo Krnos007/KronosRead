@@ -1,0 +1,52 @@
+package com.kronosempire.kronosread.data
+
+import android.content.Context
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "documents")
+data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long)
+
+@Entity(tableName = "reading_progress")
+data class ReadingProgressEntity(@PrimaryKey val documentId: String, val position: Int, val updatedAt: Long)
+
+@Entity(tableName = "bookmarks")
+data class BookmarkEntity(@PrimaryKey val id: String, val documentId: String, val position: Int, val label: String, val createdAt: Long)
+
+@Dao
+interface KronosReadDao {
+    @Query("SELECT * FROM documents ORDER BY importedAt DESC")
+    fun observeDocuments(): Flow<List<DocumentEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDocument(document: DocumentEntity)
+
+    @Query("SELECT * FROM reading_progress WHERE documentId = :documentId LIMIT 1")
+    suspend fun getProgress(documentId: String): ReadingProgressEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveProgress(progress: ReadingProgressEntity)
+
+    @Query("SELECT * FROM bookmarks WHERE documentId = :documentId ORDER BY createdAt DESC")
+    fun observeBookmarks(documentId: String): Flow<List<BookmarkEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBookmark(bookmark: BookmarkEntity)
+
+    @Query("DELETE FROM bookmarks WHERE id = :bookmarkId")
+    suspend fun deleteBookmark(bookmarkId: String)
+}
+
+@Database(entities = [DocumentEntity::class, ReadingProgressEntity::class, BookmarkEntity::class], version = 1, exportSchema = false)
+abstract class KronosReadDatabase : RoomDatabase() {
+    abstract fun kronosReadDao(): KronosReadDao
+
+    companion object {
+        @Volatile private var INSTANCE: KronosReadDatabase? = null
+        fun getInstance(context: Context): KronosReadDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(context.applicationContext, KronosReadDatabase::class.java, "kronosread.db")
+                    .build().also { INSTANCE = it }
+            }
+    }
+}

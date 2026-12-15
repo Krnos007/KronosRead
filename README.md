@@ -3,64 +3,50 @@
 **Tu imperio de lectura, offline y sin límites.**  
 Por **Kronos Empire**.
 
-KronosRead es un lector Android gratuito y offline-first. Esta primera entrega `0.1.0` establece la estructura Kotlin Multiplatform y una aplicación Android inicial.
+KronosRead es un lector Android gratuito y offline-first. La versión 0.2.0 incorpora persistencia local con Room para biblioteca, progreso y marcadores.
 
-## Incluido en v0.1.0
+## Incluido en v0.2.0
 
 - Proyecto Gradle con `androidApp` y `kronosread-shared`.
-- Identidad visual y paquete `com.kronosempire.kronosread`.
-- Importación de archivos de texto mediante el selector de documentos Android.
-- Copia privada local de los archivos importados.
-- Biblioteca local básica y apertura de TXT sin conexión.
+- Importación y lectura local de archivos TXT.
+- Base de datos Room `kronosread.db`.
+- Biblioteca persistente: título, ruta privada e instante de importación.
+- Guardado manual del progreso de desplazamiento.
+- Restauración de la posición guardada al volver a abrir un libro.
+- Marcadores persistentes por libro y navegación a su posición.
 - Alternancia de tema claro/oscuro.
-- Workflow de GitHub Actions que genera un APK debug y lo publica como artefacto `KronosRead-debug`.
+- GitHub Actions para generar el APK debug `KronosRead-debug`.
+
+## Alcance técnico
+
+Room 2.8.5 está integrado en el host Android en esta fase para mantener estable el APK mientras se prepara la abstracción multiplataforma. Los modelos de dominio compartidos continúan en `kronosread-shared`. La migración de la base de datos a `commonMain` se abordará cuando estén configurados y probados los procesadores KSP para todos los targets KMP.
 
 ## Aún no incluido
 
-PDF, EPUB, DOC/DOCX, base de datos Room, marcadores persistentes, progreso real de lectura, traducción, TTS, extracción web y motores de limpieza/filtros. No se muestran como terminados ni se simulan.
+PDF, EPUB, DOC/DOCX, traducción, TTS, extracción web y motores de limpieza/filtros. No se muestran como terminados ni se simulan.
 
-## Compilar en GitHub desde un teléfono
+## Compilar con GitHub Actions
 
-1. Crea un repositorio llamado `KronosRead` en GitHub.
-2. Sube el contenido de este proyecto a la rama `main` (puedes extraer el ZIP y usar la web de GitHub para cargar los archivos).
-3. Abre la pestaña **Actions** del repositorio y espera a que termine **KronosRead Android Build**.
-4. Entra en la ejecución completada y descarga el artefacto **KronosRead-debug**.
-5. Extrae el artefacto ZIP y abre el APK en Android. Es posible que Android solicite autorizar la instalación desde esa fuente.
-
-## Compilación local
-
-Requiere JDK 17, Android SDK con plataforma 36 y Gradle 8.13:
-
-```bash
-gradle --no-daemon :androidApp:assembleDebug
-```
+1. Abre **Actions** en el repositorio.
+2. Espera la ejecución **KronosRead Android Build** en la rama principal o en el pull request.
+3. Descarga el artefacto **KronosRead-debug**.
+4. Extrae el ZIP del artefacto e instala el APK en Android.
 
 ## Arquitectura
 
-- `androidApp`: host Android, UI Compose, importación mediante Storage Access Framework y almacenamiento local inicial.
-- `kronosread-shared`: núcleo Kotlin Multiplatform para modelos y lógica compartida.
-- `.github/workflows/build.yml`: compilación remota del APK debug.
+- `androidApp`: UI Compose, importación SAF, Room y almacenamiento local.
+- `kronosread-shared`: modelos y lógica Kotlin Multiplatform.
+- `.github/workflows/build.yml`: compilación remota del APK.
 
 ## Identidad técnica
 
 - Namespace / applicationId: `com.kronosempire.kronosread`
 - Módulo compartido: `kronosread-shared`
-- Aplicación Android: `androidApp`
-- Base de datos prevista: `kronosread.db` (se incorporará al integrar Room).
+- Base de datos: `kronosread.db`
+- Room: 2.8.5
+- Kotlin: 2.2.21
+- KSP: 2.2.21-2.0.4
 
 ## Licencia
 
-Este repositorio se distribuye bajo Apache License 2.0. Las dependencias y futuros modelos de IA deben conservar sus licencias y avisos propios; revisa sus términos antes de redistribuirlos.
-
-## Actualizar el repositorio subiendo un ZIP desde el teléfono
-
-El workflow `Import KronosRead source ZIP` permite actualizar el código sin descomprimirlo manualmente:
-
-1. Sube un archivo `.zip` a la **raíz** del repositorio GitHub (por ejemplo, `KronosRead-Source-v0.1.0.zip`).
-2. En la pestaña **Actions**, abre `Import KronosRead source ZIP`.
-3. Cuando termine, el workflow habrá extraído el contenido, sobrescrito los archivos coincidentes, eliminado el ZIP y creado un commit automático.
-4. Ese commit activa `KronosRead Android Build`, que intenta compilar el APK y publica el artefacto `KronosRead-debug`.
-
-Los ZIP generados por este proyecto incluyen una carpeta exterior `KronosRead/`; el importador la elimina al extraer para colocar el contenido directamente en la raíz del repositorio. También admite ZIP sin esa carpeta exterior. Por seguridad rechaza rutas que intenten salir del repositorio y enlaces simbólicos.
-
-**Importante:** el importador sobrescribe/añade los archivos incluidos en el ZIP, pero no elimina archivos antiguos que no estén incluidos. Sube siempre un paquete completo del proyecto. La primera vez, comprueba que en **Settings → Actions → General → Workflow permissions** esté permitido que los workflows lean y escriban en el repositorio; el workflow también declara `contents: write`.
+Apache License 2.0. Las dependencias conservan sus licencias y avisos propios.
