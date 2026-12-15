@@ -20,6 +20,15 @@ interface KronosReadDao {
     @Query("SELECT * FROM documents ORDER BY importedAt DESC")
     fun observeDocuments(): Flow<List<DocumentEntity>>
 
+    @Query("SELECT * FROM documents ORDER BY importedAt DESC")
+    suspend fun getAllDocuments(): List<DocumentEntity>
+
+    @Query("SELECT * FROM reading_progress")
+    suspend fun getAllProgress(): List<ReadingProgressEntity>
+
+    @Query("SELECT * FROM bookmarks ORDER BY createdAt DESC")
+    suspend fun getAllBookmarks(): List<BookmarkEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDocument(document: DocumentEntity)
 
