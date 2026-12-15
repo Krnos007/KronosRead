@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.kronosempire.kronosread.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -58,6 +60,15 @@ private fun KronosReadApp(context: Context) {
                 scrollState.scrollTo(progress.position.coerceAtLeast(0))
             }
         }
+    }
+    LaunchedEffect(selected?.id) {
+        val book = selected ?: return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { scrollState.value }
+            .distinctUntilChanged()
+            .debounce(800)
+            .collectLatest { position ->
+                dao.saveProgress(ReadingProgressEntity(book.id, position, System.currentTimeMillis()))
+            }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -130,8 +141,12 @@ private fun KronosReadApp(context: Context) {
                         Text("Marcadores (${bookmarks.size})", style = MaterialTheme.typography.titleSmall)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
                             items(bookmarks, key = { it.id }) { mark ->
-                                Text("${mark.label} · posición ${mark.position}",
-                                    Modifier.fillMaxWidth().clickable { scope.launch { scrollState.scrollTo(mark.position) } }.padding(6.dp))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("${mark.label} · posición ${mark.position}",
+                                        Modifier.weight(1f).clickable { scope.launch { scrollState.scrollTo(mark.position) } }.padding(6.dp))
+                                    Text("Eliminar", Modifier.clickable { scope.launch { dao.deleteBookmark(mark.id) } }.padding(6.dp),
+                                        color = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
                         Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge)
