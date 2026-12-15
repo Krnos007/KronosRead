@@ -12,8 +12,12 @@ import java.util.zip.ZipFile
  * by the package document spine. Original EPUB files remain untouched.
  * This is a text-reading fallback, not a full CSS/layout renderer.
  */
+data class EpubChapter(val title: String, val text: String)
+
 object EpubTextExtractor {
-    fun extract(file: File): String {
+    fun extract(file: File): String = extractChapters(file).joinToString("\n\n") { it.text }
+
+    fun extractChapters(file: File): List<EpubChapter> {
         ZipFile(file).use { zip ->
             val spinePaths = runCatching { readSpinePaths(zip) }.getOrDefault(emptyList())
             val entries = if (spinePaths.isNotEmpty()) {
@@ -25,12 +29,30 @@ object EpubTextExtractor {
                     .toList()
             }
             require(entries.isNotEmpty()) { "El EPUB no contiene capítulos XHTML/HTML legibles." }
-            return entries.joinToString("\n\n") { entry ->
-                zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { reader ->
-                    cleanHtml(reader.readText())
-                }
-            }.trim().also { require(it.isNotBlank()) { "El EPUB no contiene texto legible." } }
+            val chapters = entries.mapIndexedNotNull { index, entry ->
+                val source = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val chapterText = cleanHtml(source)
+                if (chapterText.isBlank()) null else EpubChapter(
+                    title = extractChapterTitle(source).ifBlank {
+                        entry.name.substringAfterLast('/').substringBeforeLast('.').ifBlank { "Capítulo ${index + 1}" }
+                    },
+                    text = chapterText
+                )
+            }
+            require(chapters.isNotEmpty()) { "El EPUB no contiene texto legible." }
+            return chapters
         }
+    }
+
+    private fun extractChapterTitle(source: String): String {
+        val heading = Regex("(?is)<h[1-3][^>]*>(.*?)</h[1-3]>").find(source)?.groupValues?.get(1)
+        val documentTitle = Regex("(?is)<title[^>]*>(.*?)</title>").find(source)?.groupValues?.get(1)
+        return (heading ?: documentTitle).orEmpty()
+            .replace(Regex("(?s)<[^>]+>"), " ")
+            .let(::decodeEntities)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(120)
     }
 
     private fun readSpinePaths(zip: ZipFile): List<String> {

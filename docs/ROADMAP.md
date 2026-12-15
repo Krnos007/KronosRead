@@ -11,6 +11,7 @@
 - **0.18.0** DOCX text extraction from Word Open XML packages.
 - **0.18.1** DOCX MIME registration for Android Open with/Share intents.
 - **0.18.2** Background-style external import: Add to library and return to caller without opening the reader.
+- **0.19.0** EPUB chapter list and in-reader chapter jump navigation.
 - **1.0.0** Accessibility, backup/restore, performance and security review.
 
 Each release must be built and tested in CI before being described as installable.
