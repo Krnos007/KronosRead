@@ -74,7 +74,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.8.0
+- Versión Android: 0.9.0
 
 ## Licencia
 
