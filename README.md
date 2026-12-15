@@ -19,6 +19,7 @@ KronosRead es un lector Android gratuito y offline-first.
 - Controles de tamaño de texto y tema claro/oscuro.
 - Traducción local mediante ML Kit con selector de idioma de origen y destino.
 - Los modelos de traducción se descargan al primer uso; tras descargarlos, la traducción funciona sin conexión.
+- Caché persistente privada de hasta 80 resultados recientes, identificados por texto e idiomas, para evitar repetir traducciones.
 - GitHub Actions para generar el APK debug `KronosRead-debug`.
 
 ## Limitaciones conocidas de esta versión
@@ -26,7 +27,7 @@ KronosRead es un lector Android gratuito y offline-first.
 - EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
 - Visor PDF offline con `PdfRenderer` de Android: renderizado de páginas y navegación anterior/siguiente. No incluye OCR, selección de texto ni anotación PDF.
 - DOC/DOCX, TTS, extracción web y motores de limpieza/filtros aún no están incluidos.
-- La traducción v0.4.0 opera sobre el texto extraído TXT/EPUB; no traduce páginas PDF. La primera descarga del modelo requiere conexión y disponibilidad de Google Play services.
+- La traducción v0.4.0 opera sobre el texto extraído TXT/EPUB; no traduce páginas PDF. La primera descarga del modelo requiere conexión y disponibilidad de Google Play services. No incluye detección automática del idioma ni traducción bilingüe sincronizada.
 - La búsqueda informa del número de coincidencias; todavía no ofrece resaltado ni navegación entre resultados.
 
 Estas funciones no se simulan ni se anuncian como terminadas.
