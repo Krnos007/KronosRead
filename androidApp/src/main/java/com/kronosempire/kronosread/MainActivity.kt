@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -62,7 +63,6 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var libraryFilter by remember { mutableStateOf("Todos") }
     var libraryQuery by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(true) }
-    var showAddMenu by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
