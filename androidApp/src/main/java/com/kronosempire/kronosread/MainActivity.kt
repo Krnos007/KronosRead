@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
 import com.kronosempire.kronosread.translation.CachedTranslationProvider
@@ -61,6 +62,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var libraryFilter by remember { mutableStateOf("Todos") }
     var libraryQuery by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(true) }
+    var showAddMenu by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -240,21 +242,54 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             text = { Text(importError.orEmpty()) }, confirmButton = { TextButton(onClick = { importError = null }) { Text("Aceptar") } })
     }
 
-    MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
-        Scaffold(topBar = {
-            TopAppBar(title = { Text(selected?.title ?: "KronosRead") }, actions = {
-                Text(if (darkMode) "Noche" else "Día", Modifier.clickable { darkMode = !darkMode }.padding(12.dp))
-            })
-        }) { padding ->
+    val appColors = if (darkMode) {
+        darkColorScheme(
+            primary = Color(0xFFD7B9D8),
+            secondary = Color(0xFFC6AFC8),
+            surface = Color(0xFF201C24),
+            background = Color(0xFF17141A)
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF70566F),
+            secondary = Color(0xFF80677F),
+            surface = Color(0xFFFFFBFF),
+            background = Color(0xFFF7F3F8)
+        )
+    }
+    MaterialTheme(colorScheme = appColors) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(selected?.title ?: "KronosRead", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                            if (selected == null) Text("Tu biblioteca personal", style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = { darkMode = !darkMode }) {
+                            Text(if (darkMode) "Día" else "Noche")
+                        }
+                    }
+                )
+            },
+            floatingActionButton = {
+                if (selected == null) {
+                    ExtendedFloatingActionButton(
+                        onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/octet-stream")) },
+                        text = { Text("Añadir libro") }
+                    )
+                }
+            }
+        ) { padding ->
             Surface(Modifier.fillMaxSize().padding(padding)) {
                 if (selected == null) {
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Tu imperio de lectura, offline y sin límites.", style = MaterialTheme.typography.titleMedium)
-                        Button(onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Importar TXT, EPUB o PDF")
-                        }
-                        OutlinedButton(onClick = { showWebImport = !showWebImport }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (showWebImport) "Cerrar importador web" else "Importar capítulos desde la web")
+                        Text("Lee a tu ritmo", style = MaterialTheme.typography.headlineSmall)
+                        Text("Tus libros, siempre a mano y disponibles sin conexión.", style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { showWebImport = !showWebImport }) {
+                            Text(if (showWebImport) "Cerrar importación web" else "Importar desde la web")
                         }
                         if (showWebImport) {
                             Card(Modifier.fillMaxWidth()) {
@@ -292,10 +327,13 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Mi biblioteca", style = MaterialTheme.typography.headlineSmall)
-                        Text("${books.size} libro(s) guardado(s) · ${books.count { it.localPath.substringAfterLast('.', "").equals("epub", true) }} EPUB · ${books.count { it.localPath.substringAfterLast('.', "").equals("pdf", true) }} PDF · ${books.count { it.localPath.substringAfterLast('.', "").equals("txt", true) }} TXT", style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("Mi biblioteca", style = MaterialTheme.typography.titleLarge)
+                            Text("${books.size} libros", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text("${books.count { it.localPath.substringAfterLast('.', "").equals("epub", true) }} EPUB  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("pdf", true) }} PDF  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("txt", true) }} TXT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(value = libraryQuery, onValueChange = { libraryQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar por título") })
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Todos", "EPUB", "PDF", "TXT").forEach { type ->
                                 FilterChip(selected = libraryFilter == type, onClick = { libraryFilter = type }, label = { Text(type) })
                             }
@@ -323,14 +361,22 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }
                                     }
                                 }) {
-                                    Column(Modifier.padding(16.dp)) {
-                                        Text(book.title, style = MaterialTheme.typography.titleMedium)
-                                        Text(book.localPath.substringAfterLast('.', "archivo").uppercase() + " · Guardado en el dispositivo · Sin conexión", style = MaterialTheme.typography.bodySmall)
+                                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+                                                Text(book.localPath.substringAfterLast('.', "archivo").uppercase(),
+                                                    Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            }
+                                            Text("Disponible sin conexión", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.7.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.9.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
