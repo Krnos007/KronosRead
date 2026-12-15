@@ -181,7 +181,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         if (uri != null) scope.launch {
             runCatching {
                 val name = queryDisplayName(context, uri) ?: "Documento.txt"
-                require(name.substringAfterLast('.', "").lowercase() in setOf("txt", "epub", "pdf", "docx")) { "Formato no compatible. Importa TXT, EPUB o PDF." }
+                require(name.substringAfterLast('.', "").lowercase() in setOf("txt", "epub", "pdf", "docx")) { "Formato no compatible. Importa TXT, EPUB, PDF o DOCX." }
                 val safeName = name.substringAfterLast('/').take(100)
                 val target = File(context.filesDir, "library/${UUID.randomUUID()}-${safeName}")
                 target.parentFile?.mkdirs()
