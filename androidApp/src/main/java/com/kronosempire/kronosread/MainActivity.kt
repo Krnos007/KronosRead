@@ -220,10 +220,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         val book = selected ?: return@LaunchedEffect
         dao.observeBookmarks(book.id).collectLatest { bookmarks = it }
     }
-    LaunchedEffect(selected?.id) {
+    LaunchedEffect(selected?.id, pdfUseVisualReader) {
         val book = selected ?: return@LaunchedEffect
         pdfProgressReady = false
-        if (book.localPath.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) {
+        if (pdfUseVisualReader) {
             val savedPage = dao.getProgress(book.id)?.position ?: 0
             pdfInitialPage = savedPage.coerceAtLeast(0)
             pdfCurrentPage = pdfInitialPage
@@ -245,9 +245,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             }
         }
     }
-    LaunchedEffect(selected?.id) {
+    LaunchedEffect(selected?.id, pdfUseVisualReader) {
         val book = selected ?: return@LaunchedEffect
-        if (book.localPath.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) return@LaunchedEffect
+        if (pdfUseVisualReader) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { scrollState.value }
             .distinctUntilChanged()
             .debounce(800)
@@ -937,7 +937,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
                             items(bookmarks, key = { it.id }) { mark ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    val isPdf = selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true)
+                                    val isPdf = pdfUseVisualReader
                                     Text("${mark.label} · ${if (isPdf) "página" else "posición"} ${if (isPdf) mark.position + 1 else mark.position}",
                                         Modifier.weight(1f).clickable {
                                             if (isPdf) pdfInitialPage = mark.position
