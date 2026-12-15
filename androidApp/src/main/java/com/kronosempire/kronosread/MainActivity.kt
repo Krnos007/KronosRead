@@ -165,7 +165,7 @@ private fun KronosReadApp(context: Context) {
                                 }
                             }
                         }
-                        Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge)
+                        Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp))
                     }
                 }
             }
