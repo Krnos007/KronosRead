@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
+import com.kronosempire.kronosread.translation.CachedTranslationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -57,6 +58,15 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
+    var sourceLanguage by remember { mutableStateOf("en") }
+    var targetLanguage by remember { mutableStateOf("es") }
+    var translatedContent by remember { mutableStateOf<String?>(null) }
+    var translationError by remember { mutableStateOf<String?>(null) }
+    var isTranslating by remember { mutableStateOf(false) }
+    LaunchedEffect(selected?.id) {
+        translatedContent = null
+        translationError = null
+    }
     LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
 
     LaunchedEffect(Unit) { dao.observeDocuments().collectLatest { books = it } }
@@ -217,7 +227,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.3.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.4.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -244,6 +254,61 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             Text("Tamaño ${fontSize.toInt()} sp")
                             TextButton(onClick = { fontSize = (fontSize - 1f).coerceAtLeast(12f) }) { Text("A−") }
                             TextButton(onClick = { fontSize = (fontSize + 1f).coerceAtMost(32f) }) { Text("A+") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = sourceLanguage,
+                                onValueChange = { sourceLanguage = it.trim().take(12) },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text("Origen (en)") },
+                                enabled = !isTranslating
+                            )
+                            OutlinedTextField(
+                                value = targetLanguage,
+                                onValueChange = { targetLanguage = it.trim().take(12) },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text("Destino (es)") },
+                                enabled = !isTranslating
+                            )
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        isTranslating = true
+                                        translationError = null
+                                        translatedContent = null
+                                        runCatching {
+                                            CachedTranslationProvider(context).translate(content, sourceLanguage, targetLanguage)
+                                        }.onSuccess { translatedContent = it }
+                                            .onFailure { translationError = it.message ?: "No se pudo traducir el texto." }
+                                        isTranslating = false
+                                    }
+                                },
+                                enabled = content.isNotBlank() && !isTranslating
+                            ) { Text("Traducir") }
+                            if (isTranslating) {
+                                CircularProgressIndicator(Modifier.size(20.dp).padding(start = 6.dp))
+                                Text("Preparando modelo o traduciendo…", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Text(
+                            "La primera vez se descarga el modelo de idioma; después puedes traducir sin conexión.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (translationError != null) {
+                            Text(translationError.orEmpty(), color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (translatedContent != null) {
+                            Card(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                    Text("Traducción", style = MaterialTheme.typography.titleSmall)
+                                    Text(translatedContent.orEmpty(), Modifier.verticalScroll(rememberScrollState()))
+                                }
+                            }
                         }
                         Text("Marcadores (${bookmarks.size})", style = MaterialTheme.typography.titleSmall)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
