@@ -95,6 +95,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var sortMenuOpen by remember { mutableStateOf(false) }
     var gridMode by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+    var pdfInitialPage by remember { mutableIntStateOf(0) }
+    var pdfCurrentPage by remember { mutableIntStateOf(0) }
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var isAddingIncoming by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -183,6 +185,17 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         val book = selected ?: return@LaunchedEffect
         dao.observeBookmarks(book.id).collectLatest { bookmarks = it }
     }
+    LaunchedEffect(selected?.id) {
+        val book = selected ?: return@LaunchedEffect
+        if (book.localPath.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) {
+            val savedPage = dao.getProgress(book.id)?.position ?: 0
+            pdfInitialPage = savedPage.coerceAtLeast(0)
+            pdfCurrentPage = pdfInitialPage
+        } else {
+            pdfInitialPage = 0
+            pdfCurrentPage = 0
+        }
+    }
     LaunchedEffect(selected?.id, content) {
         val book = selected ?: return@LaunchedEffect
         if (content.isNotEmpty()) {
@@ -197,6 +210,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     }
     LaunchedEffect(selected?.id) {
         val book = selected ?: return@LaunchedEffect
+        if (book.localPath.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { scrollState.value }
             .distinctUntilChanged()
             .debounce(800)
@@ -525,7 +539,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.21.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.22.0", style = MaterialTheme.typography.labelSmall)
                         if (editingBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingBook = null },
@@ -584,7 +598,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             }) { Text("Guardar progreso") }
                             Button(onClick = {
                                 selected?.let { book -> scope.launch {
-                                    dao.insertBookmark(BookmarkEntity(UUID.randomUUID().toString(), book.id, scrollState.value,
+                                    val isPdf = book.localPath.substringAfterLast('.', "").equals("pdf", ignoreCase = true)
+                                    dao.insertBookmark(BookmarkEntity(UUID.randomUUID().toString(), book.id,
+                                        if (isPdf) pdfCurrentPage else scrollState.value,
                                         "Marcador ${bookmarks.size + 1}", System.currentTimeMillis()))
                                 } }
                             }) { Text("Marcar") }
@@ -827,8 +843,12 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
                             items(bookmarks, key = { it.id }) { mark ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("${mark.label} · posición ${mark.position}",
-                                        Modifier.weight(1f).clickable { scope.launch { scrollState.scrollTo(mark.position) } }.padding(6.dp))
+                                    val isPdf = selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true)
+                                    Text("${mark.label} · ${if (isPdf) "página" else "posición"} ${if (isPdf) mark.position + 1 else mark.position}",
+                                        Modifier.weight(1f).clickable {
+                                            if (isPdf) pdfInitialPage = mark.position
+                                            else scope.launch { scrollState.scrollTo(mark.position) }
+                                        }.padding(6.dp))
                                     Text("Eliminar", Modifier.clickable { scope.launch { dao.deleteBookmark(mark.id) } }.padding(6.dp),
                                         color = MaterialTheme.colorScheme.error)
                                 }
@@ -837,7 +857,18 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
-                                PdfReader(File(selected!!.localPath), Modifier.fillMaxSize())
+                                PdfReader(
+                                    file = File(selected!!.localPath),
+                                    modifier = Modifier.fillMaxSize(),
+                                    initialPage = pdfInitialPage,
+                                    onPageChanged = { page ->
+                                        pdfCurrentPage = page
+                                        val book = selected
+                                        if (book != null) scope.launch {
+                                            dao.saveProgress(ReadingProgressEntity(book.id, page, System.currentTimeMillis()))
+                                        }
+                                    }
+                                )
                             } else {
                                 Text(content, Modifier.fillMaxSize().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
                             }
