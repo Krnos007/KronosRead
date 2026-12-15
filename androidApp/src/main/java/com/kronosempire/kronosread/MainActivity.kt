@@ -346,6 +346,21 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             listOf("Todos", "EPUB", "PDF", "TXT").forEach { type ->
                                 FilterChip(selected = libraryFilter == type, onClick = { libraryFilter = type }, label = { Text(type) })
                             }
+                            FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("★ Favoritos") })
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Todos", "Pendiente", "Leyendo", "Terminado").forEach { status ->
+                                FilterChip(selected = statusFilter == status, onClick = { statusFilter = status }, label = { Text(status) })
+                            }
+                        }
+                        val collections = books.map { it.collectionName }.filter { it.isNotBlank() }.distinct().sorted()
+                        if (collections.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = collectionFilter == "Todas", onClick = { collectionFilter = "Todas" }, label = { Text("Todas las colecciones") })
+                                collections.forEach { collection ->
+                                    FilterChip(selected = collectionFilter == collection, onClick = { collectionFilter = collection }, label = { Text(collection) })
+                                }
+                            }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${visibleBooks.size} resultado(s)", style = MaterialTheme.typography.labelMedium)
