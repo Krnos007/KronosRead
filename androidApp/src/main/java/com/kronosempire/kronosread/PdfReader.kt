@@ -34,12 +34,21 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-internal fun PdfReader(file: File, modifier: Modifier = Modifier) {
+internal fun PdfReader(
+    file: File,
+    modifier: Modifier = Modifier,
+    initialPage: Int = 0,
+    onPageChanged: (Int) -> Unit = {}
+) {
     var pageIndex by remember(file.absolutePath) { mutableStateOf(0) }
     var pageCount by remember(file.absolutePath) { mutableStateOf(0) }
     var bitmap by remember(file.absolutePath) { mutableStateOf<Bitmap?>(null) }
     var error by remember(file.absolutePath) { mutableStateOf<String?>(null) }
     val pageScroll = rememberScrollState()
+
+    LaunchedEffect(file.absolutePath, initialPage) {
+        pageIndex = initialPage.coerceAtLeast(0)
+    }
 
     LaunchedEffect(file.absolutePath, pageIndex) {
         bitmap = null
