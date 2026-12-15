@@ -248,6 +248,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     }
                                 }.getOrElse { LoadedBookContent("No se pudo abrir el documento: ${it.message}", emptyList()) }
                             }
+                            readerTextLayout = null
                             content = loaded.text
                             epubChapters = loaded.chapters
                         }.onFailure { importError = it.message ?: "No se pudo importar el archivo." }
@@ -470,6 +471,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                     }
                                                 }.getOrElse { LoadedBookContent("No se pudo abrir el documento.", emptyList()) }
                                             }
+                                            readerTextLayout = null
                                             content = loaded.text
                                             epubChapters = loaded.chapters
                                         }
