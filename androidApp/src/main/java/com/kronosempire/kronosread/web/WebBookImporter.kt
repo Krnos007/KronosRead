@@ -28,8 +28,8 @@ internal class WebBookImporter {
         val chapters = mutableListOf<WebChapter>()
 
         urls.forEachIndexed { index, url ->
-            require(url.startsWith("https://", true) || url.startsWith("http://", true)) {
-                "Solo se permiten direcciones HTTP o HTTPS: $url"
+            require(url.startsWith("https://", true)) {
+                "Por seguridad, solo se permiten direcciones HTTPS: $url"
             }
             onProgress("Descargando ${index + 1}/${urls.size}: $url")
             val document = Jsoup.connect(url)
