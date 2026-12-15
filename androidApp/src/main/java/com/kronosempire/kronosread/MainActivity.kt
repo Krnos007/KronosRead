@@ -128,6 +128,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     LaunchedEffect(selected?.id) {
         translatedContent = null
         translationError = null
+        speechController.stop()
+        speechPosition = 0
+        speechError = null
     }
     LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
     val visibleBooks = remember(books, libraryFilter, libraryQuery, sortMode, favoritesOnly, statusFilter, collectionFilter) {
@@ -155,6 +158,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     LaunchedEffect(selected?.id, content) {
         val book = selected ?: return@LaunchedEffect
         if (content.isNotEmpty()) {
+            // Never inherit the previous book's scroll offset when this book has no saved progress.
+            scrollState.scrollTo(0)
             val progress = dao.getProgress(book.id)
             if (progress != null) {
                 androidx.compose.runtime.withFrameNanos { }
@@ -462,7 +467,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.14.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.17.0", style = MaterialTheme.typography.labelSmall)
                         if (editingBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingBook = null },

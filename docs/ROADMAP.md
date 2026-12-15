@@ -7,6 +7,7 @@
 - **0.5.0** Android TTS, then optional offline neural voice engine after license/ABI review.
 - **0.6.0** Web source profiles and respectful batch downloads.
 - **0.7.0** Cleaning, substitutions, contextual filters and reversible processing variants.
+- **0.17.0** Reset reader/TTS state between books and restore scroll position safely.
 - **1.0.0** Accessibility, backup/restore, performance and security review.
 
 Each release must be built and tested in CI before being described as installable.
