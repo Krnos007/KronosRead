@@ -107,6 +107,12 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Usa orden alfabético de archivos como alternativa para EPUB sin estructura OPF legible.
 - Mantiene el archivo original intacto. Sigue siendo un lector de texto extraído, no un renderizador CSS completo.
 
+## Estabilidad del lector (v0.17.0)
+
+- Al cambiar de libro, el lector detiene la lectura en voz alta anterior y limpia su estado asociado.
+- Si un libro no tiene progreso guardado, comienza desde el principio y no hereda la posición de desplazamiento del libro anterior.
+- Versión Android actualizada a 0.17.0.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
@@ -128,7 +134,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.16.0
+- Versión Android: 0.17.0
 
 ## Licencia
 
