@@ -227,7 +227,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.3.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.4.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
