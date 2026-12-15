@@ -280,7 +280,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         onClick = {
                                             ttsEngine?.setSpeechRate(speechRate)
                                             ttsEngine?.setPitch(speechPitch)
-                                            ttsEngine?.speak(content, TextToSpeech.QUEUE_FLUSH, null, "kronosread-current")
+                                            ttsEngine?.let { speakDocument(it, content) }
                                         },
                                         enabled = content.isNotBlank() && ttsReady
                                     ) { Text("▶ Leer") }
@@ -380,3 +380,16 @@ private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching 
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }
 }.getOrNull()
+
+
+private fun speakDocument(engine: TextToSpeech, text: String) {
+    val chunks = text.chunked(3500)
+    chunks.forEachIndexed { index, chunk ->
+        engine.speak(
+            chunk,
+            if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+            null,
+            "kronosread-$index"
+        )
+    }
+}
