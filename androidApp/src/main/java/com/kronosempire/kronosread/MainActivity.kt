@@ -62,6 +62,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var fontSize by remember { mutableFloatStateOf(18f) }
     var libraryFilter by remember { mutableStateOf("Todos") }
     var libraryQuery by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var statusFilter by remember { mutableStateOf("Todos") }
+    var collectionFilter by remember { mutableStateOf("Todas") }
+    var editingBook by remember { mutableStateOf<DocumentEntity?>(null) }
+    var editCollection by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(true) }
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
@@ -113,12 +118,15 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         translationError = null
     }
     LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
-    val visibleBooks = remember(books, libraryFilter, libraryQuery, newestFirst) {
+    val visibleBooks = remember(books, libraryFilter, libraryQuery, newestFirst, favoritesOnly, statusFilter, collectionFilter) {
         val filtered = books.filter { book ->
             val extension = book.localPath.substringAfterLast('.', "").uppercase()
             val matchesType = libraryFilter == "Todos" || extension == libraryFilter
             val matchesSearch = libraryQuery.isBlank() || book.title.contains(libraryQuery.trim(), ignoreCase = true)
-            matchesType && matchesSearch
+            val matchesFavorite = !favoritesOnly || book.isFavorite
+            val matchesStatus = statusFilter == "Todos" || book.readingStatus == statusFilter
+            val matchesCollection = collectionFilter == "Todas" || book.collectionName == collectionFilter
+            matchesType && matchesSearch && matchesFavorite && matchesStatus && matchesCollection
         }
         if (newestFirst) filtered.sortedByDescending { it.importedAt } else filtered.sortedBy { it.importedAt }
     }
