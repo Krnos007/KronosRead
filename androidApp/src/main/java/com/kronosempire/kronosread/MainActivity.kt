@@ -447,7 +447,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(onClick = { selected = null }) { Text("Biblioteca") }
                             Button(onClick = {
                                 selected?.let { book -> scope.launch {
