@@ -3,27 +3,34 @@
 **Tu imperio de lectura, offline y sin límites.**  
 Por **Kronos Empire**.
 
-KronosRead es un lector Android gratuito y offline-first. La versión 0.2.0 incorpora persistencia local con Room para biblioteca, progreso y marcadores.
+KronosRead es un lector Android gratuito y offline-first.
 
-## Incluido en v0.2.0
+## Incluido en v0.3.0
 
 - Proyecto Gradle con `androidApp` y `kronosread-shared`.
 - Importación y lectura local de archivos TXT.
-- Base de datos Room `kronosread.db`.
-- Biblioteca persistente: título, ruta privada e instante de importación.
-- Guardado manual del progreso de desplazamiento.
-- Restauración de la posición guardada al volver a abrir un libro.
-- Marcadores persistentes por libro y navegación a su posición.
-- Alternancia de tema claro/oscuro.
+- Importación de EPUB y extracción offline de capítulos XHTML/HTML.
+- Biblioteca persistente mediante Room en `kronosread.db`.
+- Guardado automático del progreso y restauración de posición.
+- Marcadores persistentes por libro, navegación y eliminación.
+- Búsqueda textual dentro del documento con recuento de coincidencias.
+- Controles de tamaño de texto y tema claro/oscuro.
 - GitHub Actions para generar el APK debug `KronosRead-debug`.
 
-## Alcance técnico
+## Limitaciones conocidas de esta versión
 
-Room 2.8.5 está integrado en el host Android en esta fase para mantener estable el APK mientras se prepara la abstracción multiplataforma. Los modelos de dominio compartidos continúan en `kronosread-shared`. La migración de la base de datos a `commonMain` se abordará cuando estén configurados y probados los procesadores KSP para todos los targets KMP.
+- EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
+- PDF todavía no está habilitado en el importador.
+- DOC/DOCX, traducción, TTS, extracción web y motores de limpieza/filtros aún no están incluidos.
+- La búsqueda informa del número de coincidencias; todavía no ofrece resaltado ni navegación entre resultados.
 
-## Aún no incluido
+Estas funciones no se simulan ni se anuncian como terminadas.
 
-PDF, EPUB, DOC/DOCX, traducción, TTS, extracción web y motores de limpieza/filtros. No se muestran como terminados ni se simulan.
+## Arquitectura
+
+- `androidApp`: UI Compose, importación SAF, lector TXT/EPUB, Room y almacenamiento privado.
+- `kronosread-shared`: modelos y lógica Kotlin Multiplatform.
+- `.github/workflows/build.yml`: compilación remota del APK.
 
 ## Compilar con GitHub Actions
 
@@ -31,12 +38,6 @@ PDF, EPUB, DOC/DOCX, traducción, TTS, extracción web y motores de limpieza/fil
 2. Espera la ejecución **KronosRead Android Build** en la rama principal o en el pull request.
 3. Descarga el artefacto **KronosRead-debug**.
 4. Extrae el ZIP del artefacto e instala el APK en Android.
-
-## Arquitectura
-
-- `androidApp`: UI Compose, importación SAF, Room y almacenamiento local.
-- `kronosread-shared`: modelos y lógica Kotlin Multiplatform.
-- `.github/workflows/build.yml`: compilación remota del APK.
 
 ## Identidad técnica
 
@@ -46,6 +47,7 @@ PDF, EPUB, DOC/DOCX, traducción, TTS, extracción web y motores de limpieza/fil
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
+- Versión Android: 0.3.0
 
 ## Licencia
 
