@@ -87,6 +87,13 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Eliminación con confirmación, borrando también progreso, marcadores y copia local.
 - Migración Room 2→3 que conserva registros anteriores.
 
+## Gestión y actividad de biblioteca (v0.14.0)
+
+- Orden por última lectura, fecha de incorporación o título.
+- Al abrir un libro se actualiza su última lectura y pasa a «Leyendo» si estaba pendiente.
+- Eliminación con confirmación, borrando también progreso, marcadores y copia local.
+- Migración Room 2→3 que conserva los datos anteriores.
+
 ## Arquitectura
 
 - `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
