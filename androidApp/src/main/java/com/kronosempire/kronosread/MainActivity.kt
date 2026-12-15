@@ -229,7 +229,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 runCatching {
                                     when (file.extension.lowercase()) {
                                         "epub" -> EpubTextExtractor.extract(file)
-                                        "docx" -> DocxTextExtractor.extract(file)
+                                                        "docx" -> DocxTextExtractor.extract(file)
                                         "pdf" -> ""
                                         else -> file.readText()
                                     }
@@ -433,7 +433,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                     val file = File(book.localPath)
                                                     when (file.extension.lowercase()) {
                                                         "epub" -> EpubTextExtractor.extract(file)
-                                        "docx" -> DocxTextExtractor.extract(file)
+                                                        "docx" -> DocxTextExtractor.extract(file)
                                                         "pdf" -> ""
                                                         else -> file.readText()
                                                     }
@@ -457,7 +457,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                     val file = File(book.localPath)
                                                     when (file.extension.lowercase()) {
                                                         "epub" -> EpubTextExtractor.extract(file)
-                                        "docx" -> DocxTextExtractor.extract(file)
+                                                        "docx" -> DocxTextExtractor.extract(file)
                                                         "pdf" -> ""
                                                         else -> file.readText()
                                                     }
@@ -671,7 +671,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 content = withContext(Dispatchers.IO) {
                                                     val file = File(book.localPath)
                                                     runCatching { when (file.extension.lowercase()) { "epub" -> EpubTextExtractor.extract(file)
-                                        "docx" -> DocxTextExtractor.extract(file); "pdf" -> ""; else -> file.readText() } }.getOrDefault("")
+                                                        "docx" -> DocxTextExtractor.extract(file); "pdf" -> ""; else -> file.readText() } }.getOrDefault("")
                                                 }
                                                 regexPreviewText = null
                                                 processingStatus = "Texto original restaurado."
