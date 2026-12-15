@@ -5,7 +5,7 @@ Por **Kronos Empire**.
 
 KronosRead es un lector Android gratuito y offline-first.
 
-## Incluido en v0.5.0 (en desarrollo)
+## Incluido en v0.6.0 (en desarrollo)
 
 - Proyecto Gradle con `androidApp` y `kronosread-shared`.
 - Importación y lectura local de archivos TXT.
@@ -23,17 +23,20 @@ KronosRead es un lector Android gratuito y offline-first.
 - Lectura en voz alta mediante el motor Android TextToSpeech instalado en el dispositivo.
 - Controles de leer, pausar, continuar desde la posición aproximada, detener, velocidad y tono.
 - Texto dividido en fragmentos para procesar libros largos sin superar límites habituales por solicitud.
+- Importador web por lotes: hasta 50 URLs de capítulos, selector CSS configurable, peticiones secuenciales con espera de 1,2 segundos y límites de tamaño/tiempo por página.
+- Exportación del contenido extraído a un EPUB 3 con índice de capítulos, añadido automáticamente a la biblioteca local.
 - GitHub Actions para generar el APK debug `KronosRead-debug`.
 
 ## Limitaciones conocidas
 
 - EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
 - Visor PDF offline con `PdfRenderer`: renderizado de páginas y navegación anterior/siguiente. No incluye OCR, selección de texto ni anotación PDF.
-- DOC/DOCX, extracción web, motores de limpieza y filtros contextuales aún no están incluidos.
+- DOC/DOCX, selectores XPath, reanudación persistente de lotes, reglas VIP/bloqueados configurables, motores de limpieza y filtros contextuales aún no están incluidos.
 - La traducción opera sobre texto extraído TXT/EPUB; no traduce páginas PDF. La primera descarga del modelo requiere conexión y disponibilidad de Google Play services. No incluye detección automática ni traducción bilingüe sincronizada.
 - La voz usa los motores y paquetes de voz disponibles en Android. No se incluye un modelo neuronal propio ni se garantiza que el paquete de voz instalado funcione completamente offline; hay que comprobar los datos de voz en Ajustes de texto a voz del dispositivo.
 - Pausa/reanudación depende de los eventos de posición que reporte el motor TTS y puede reanudar desde una posición aproximada.
 - La voz lee el texto extraído TXT/EPUB. Las páginas PDF renderizadas como imagen no se leen mediante OCR.
+- El importador web requiere conexión, usa HTTPS y necesita acceso permitido por el sitio. Extrae contenido HTML estático con CSS; no ejecuta JavaScript, no inicia sesión ni sortea paywalls, CAPTCHA o controles de acceso. Los sitios pueden bloquear peticiones automatizadas.
 - La búsqueda informa del número de coincidencias; todavía no ofrece resaltado ni navegación entre resultados.
 - No se ha realizado una prueba física de instalación en un teléfono; la verificación de esta versión depende de GitHub Actions.
 
@@ -41,7 +44,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 
 ## Arquitectura
 
-- `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado y adaptador Android TTS.
+- `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
 - `kronosread-shared`: modelos y lógica Kotlin Multiplatform.
 - `.github/workflows/build.yml`: compilación remota del APK.
 
@@ -60,7 +63,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.5.0
+- Versión Android: 0.6.0
 
 ## Licencia
 
