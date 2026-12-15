@@ -10,6 +10,7 @@ core-ktx = "1.17.0"
 appcompat = "1.7.1"
 junit = "4.13.2"
 mlkit-translate = "17.0.3"
+jsoup = "1.18.3"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -33,3 +34,4 @@ androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref =
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkit-translate" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
