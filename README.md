@@ -8,9 +8,9 @@ KronosRead es un lector Android gratuito y offline-first.
 ## Funciones incluidas
 
 - Proyecto Gradle con `androidApp` y `kronosread-shared`.
-- Importación y lectura local de archivos TXT.
+- Importación y lectura local de archivos TXT y DOCX (Word moderno).
 - Importación de EPUB y extracción offline de capítulos XHTML/HTML.
-- Recepción de archivos desde Android mediante «Abrir con» y «Compartir» para TXT, EPUB y PDF.
+- Recepción de archivos desde Android mediante «Abrir con» y «Compartir» para TXT, EPUB, PDF y DOCX.
 - Diálogo con acciones «Abrir» (guardar y entrar al documento) y «Agregar» (guardar sin abrir).
 - Biblioteca persistente mediante Room en `kronosread.db`.
 - Guardado automático del progreso y restauración de posición.
@@ -34,7 +34,7 @@ KronosRead es un lector Android gratuito y offline-first.
 
 - EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
 - Visor PDF offline con `PdfRenderer`: renderizado de páginas y navegación anterior/siguiente. No incluye OCR, selección de texto ni anotación PDF.
-- DOC/DOCX, selectores XPath, reanudación persistente de lotes, reglas VIP/bloqueados configurables y filtros contextuales aún no están incluidos.
+- DOC binario antiguo, selectores XPath, reanudación persistente de lotes, reglas VIP/bloqueados configurables y filtros contextuales aún no están incluidos.
 - La limpieza v0.7 es un conjunto básico de reglas; no ofrece todavía un pipeline configurable por etapas, categorías contextuales ni reglas persistentes por libro.
 - La traducción opera sobre texto extraído TXT/EPUB; no traduce páginas PDF. La primera descarga del modelo requiere conexión y disponibilidad de Google Play services. No incluye detección automática ni traducción bilingüe sincronizada.
 - La voz usa los motores y paquetes de voz disponibles en Android. No se incluye un modelo neuronal propio ni se garantiza que el paquete de voz instalado funcione completamente offline; hay que comprobar los datos de voz en Ajustes de texto a voz del dispositivo.
@@ -113,9 +113,15 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Si un libro no tiene progreso guardado, comienza desde el principio y no hereda la posición de desplazamiento del libro anterior.
 - Versión Android actualizada a 0.17.0.
 
+## Lectura de DOCX (v0.18.0)
+
+- Extrae texto de `word/document.xml` directamente desde el paquete DOCX ZIP, sin dependencias externas.
+- Conserva párrafos, saltos de línea y tabulaciones básicas.
+- No modifica el archivo original ni pretende conservar el diseño visual complejo de Word.
+
 ## Arquitectura
 
-- `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
+- `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF/DOCX, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
 - `kronosread-shared`: modelos y lógica Kotlin Multiplatform.
 - `.github/workflows/build.yml`: compilación remota del APK.
 
@@ -134,7 +140,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 - Room: 2.8.5
 - Kotlin: 2.2.21
 - KSP: 2.2.21-2.0.4
-- Versión Android: 0.17.0
+- Versión Android: 0.18.0
 
 ## Licencia
 
