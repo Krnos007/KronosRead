@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
 import com.kronosempire.kronosread.translation.CachedTranslationProvider
 import com.kronosempire.kronosread.speech.AndroidSpeechController
+import com.kronosempire.kronosread.web.WebBookImporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -59,6 +60,13 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     val scrollState = rememberScrollState()
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
+    var showWebImport by remember { mutableStateOf(false) }
+    var webBookTitle by remember { mutableStateOf("") }
+    var webUrls by remember { mutableStateOf("") }
+    var webCssSelector by remember { mutableStateOf("article") }
+    var isDownloadingWeb by remember { mutableStateOf(false) }
+    var webImportStatus by remember { mutableStateOf<String?>(null) }
+    var webImportError by remember { mutableStateOf<String?>(null) }
     var sourceLanguage by remember { mutableStateOf("en") }
     var targetLanguage by remember { mutableStateOf("es") }
     var translatedContent by remember { mutableStateOf<String?>(null) }
@@ -224,6 +232,45 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         Button(onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Importar TXT, EPUB o PDF")
                         }
+                        OutlinedButton(onClick = { showWebImport = !showWebImport }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showWebImport) "Cerrar importador web" else "Importar capítulos desde la web")
+                        }
+                        if (showWebImport) {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Crear EPUB desde páginas web", style = MaterialTheme.typography.titleSmall)
+                                    OutlinedTextField(value = webBookTitle, onValueChange = { webBookTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Título del libro") })
+                                    OutlinedTextField(value = webUrls, onValueChange = { webUrls = it }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, label = { Text("URLs de capítulos (una por línea)") })
+                                    OutlinedTextField(value = webCssSelector, onValueChange = { webCssSelector = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Selector CSS del contenido") })
+                                    Text("Admite hasta 50 URLs por lote. Espera entre peticiones para reducir la carga del sitio.", style = MaterialTheme.typography.bodySmall)
+                                    Button(enabled = webUrls.isNotBlank() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
+                                        scope.launch {
+                                            isDownloadingWeb = true
+                                            webImportError = null
+                                            webImportStatus = "Preparando descarga…"
+                                            try {
+                                                val target = File(context.filesDir, "library/web-${UUID.randomUUID()}.epub")
+                                                val saved = WebBookImporter().downloadAsEpub(webBookTitle, webUrls.lines(), webCssSelector, target) { message ->
+                                                    scope.launch { webImportStatus = message }
+                                                }
+                                                val title = webBookTitle.ifBlank { "Libro web" }
+                                                dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), title, saved.absolutePath, System.currentTimeMillis()))
+                                                webImportStatus = "EPUB creado y añadido a tu biblioteca."
+                                                webUrls = ""
+                                            } catch (error: Throwable) {
+                                                webImportError = error.message ?: "No se pudo importar el contenido web."
+                                            } finally {
+                                                isDownloadingWeb = false
+                                            }
+                                        }
+                                    }) {
+                                        if (isDownloadingWeb) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Descargar y crear EPUB")
+                                    }
+                                    if (webImportStatus != null) Text(webImportStatus.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                                    if (webImportError != null) Text(webImportError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                         Text("Mi biblioteca (${books.size})", style = MaterialTheme.typography.titleLarge)
                         if (books.isEmpty()) Text("Todavía no hay libros. Importa un archivo TXT, EPUB o PDF para comenzar.")
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -250,7 +297,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.5.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.6.0", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
