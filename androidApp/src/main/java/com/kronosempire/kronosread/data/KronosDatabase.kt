@@ -2,10 +2,12 @@ package com.kronosempire.kronosread.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "documents")
-data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long)
+data class DocumentEntity(@PrimaryKey val id: String, val title: String, val localPath: String, val importedAt: Long, @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false, @ColumnInfo(defaultValue = "''") val collectionName: String = "", @ColumnInfo(defaultValue = "'Pendiente'") val readingStatus: String = "Pendiente")
 
 @Entity(tableName = "reading_progress")
 data class ReadingProgressEntity(@PrimaryKey val documentId: String, val position: Int, val updatedAt: Long)
@@ -20,6 +22,9 @@ interface KronosReadDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDocument(document: DocumentEntity)
+
+    @Update
+    suspend fun updateDocument(document: DocumentEntity)
 
     @Query("SELECT * FROM reading_progress WHERE documentId = :documentId LIMIT 1")
     suspend fun getProgress(documentId: String): ReadingProgressEntity?
@@ -37,15 +42,24 @@ interface KronosReadDao {
     suspend fun deleteBookmark(bookmarkId: String)
 }
 
-@Database(entities = [DocumentEntity::class, ReadingProgressEntity::class, BookmarkEntity::class], version = 1, exportSchema = false)
+@Database(entities = [DocumentEntity::class, ReadingProgressEntity::class, BookmarkEntity::class], version = 2, exportSchema = false)
 abstract class KronosReadDatabase : RoomDatabase() {
     abstract fun kronosReadDao(): KronosReadDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE documents ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE documents ADD COLUMN collectionName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE documents ADD COLUMN readingStatus TEXT NOT NULL DEFAULT 'Pendiente'")
+            }
+        }
+
         @Volatile private var INSTANCE: KronosReadDatabase? = null
         fun getInstance(context: Context): KronosReadDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(context.applicationContext, KronosReadDatabase::class.java, "kronosread.db")
+                    .addMigrations(MIGRATION_1_2)
                     .build().also { INSTANCE = it }
             }
     }
