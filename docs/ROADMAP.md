@@ -12,6 +12,7 @@
 - **0.18.1** DOCX MIME registration for Android Open with/Share intents.
 - **0.18.2** Background-style external import: Add to library and return to caller without opening the reader.
 - **0.19.0** EPUB chapter list and in-reader chapter jump navigation.
+- **0.20.0** Offline TTS sleep timer presets (15/30/45/60 minutes) and cancellation.
 - **1.0.0** Accessibility, backup/restore, performance and security review.
 
 Each release must be built and tested in CI before being described as installable.
