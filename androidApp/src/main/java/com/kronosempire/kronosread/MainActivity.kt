@@ -136,7 +136,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 runCatching {
                                     when (file.extension.lowercase()) {
                                         "epub" -> EpubTextExtractor.extract(file)
-                                        "pdf" -> "PDF guardado en tu biblioteca. El visor PDF estará disponible en una próxima actualización."
+                                        "pdf" -> ""
                                         else -> file.readText()
                                     }
                                 }.getOrElse { "No se pudo abrir el documento: ${it.message}" }
@@ -203,7 +203,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 val file = File(book.localPath)
                                                 when (file.extension.lowercase()) {
                                                     "epub" -> EpubTextExtractor.extract(file)
-                                                    "pdf" -> "PDF guardado en tu biblioteca. El visor PDF estará disponible en una próxima actualización."
+                                                    "pdf" -> ""
                                                     else -> file.readText()
                                                 }
                                             }.getOrElse { "No se pudo abrir el documento: ${it.message ?: "formato no compatible"}" }
@@ -256,7 +256,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp))
+                        if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
+                            PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth())
+                        } else {
+                            Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp))
+                        }
                     }
                 }
             }
