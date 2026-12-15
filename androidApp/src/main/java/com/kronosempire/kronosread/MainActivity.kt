@@ -277,8 +277,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             floatingActionButton = {
                 if (selected == null) {
                     ExtendedFloatingActionButton(
-                        onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/octet-stream")) },
-                        text = { Text("Añadir libro") }
+                        text = { Text("Añadir libro") },
+                        icon = { Text("+") },
+                        onClick = { picker.launch(arrayOf("text/plain", "text/*", "application/epub+zip", "application/pdf", "application/octet-stream")) }
                     )
                 }
             }
