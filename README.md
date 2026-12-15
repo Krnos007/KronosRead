@@ -44,7 +44,7 @@ Estas funciones no se simulan ni se anuncian como terminadas.
 
 ## Arquitectura
 
-- `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado adaptador Android TTS e importador web Jsoup.
+- `androidApp`: UI Compose, importación SAF, lectores TXT/EPUB/PDF, Room, almacenamiento privado, adaptador Android TTS e importador web Jsoup.
 - `kronosread-shared`: modelos y lógica Kotlin Multiplatform.
 - `.github/workflows/build.yml`: compilación remota del APK.
 
