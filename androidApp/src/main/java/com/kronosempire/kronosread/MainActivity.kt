@@ -97,6 +97,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     val scrollState = rememberScrollState()
     var pdfInitialPage by remember { mutableIntStateOf(0) }
     var pdfCurrentPage by remember { mutableIntStateOf(0) }
+    var pdfProgressReady by remember { mutableStateOf(false) }
     var pendingIncoming by remember { mutableStateOf<Uri?>(null) }
     var isAddingIncoming by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -187,6 +188,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     }
     LaunchedEffect(selected?.id) {
         val book = selected ?: return@LaunchedEffect
+        pdfProgressReady = false
         if (book.localPath.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) {
             val savedPage = dao.getProgress(book.id)?.position ?: 0
             pdfInitialPage = savedPage.coerceAtLeast(0)
@@ -195,6 +197,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             pdfInitialPage = 0
             pdfCurrentPage = 0
         }
+        pdfProgressReady = true
     }
     LaunchedEffect(selected?.id, content) {
         val book = selected ?: return@LaunchedEffect
@@ -521,17 +524,25 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
                                         selected = book
                                         scope.launch {
-                                            content = withContext(Dispatchers.IO) {
+                                            val loaded = withContext(Dispatchers.IO) {
                                                 runCatching {
                                                     val file = File(book.localPath)
-                                                    when (file.extension.lowercase()) {
-                                                        "epub" -> EpubTextExtractor.extract(file)
-                                                        "docx" -> DocxTextExtractor.extract(file)
-                                                        "pdf" -> ""
-                                                        else -> file.readText()
+                                                    if (file.extension.equals("epub", ignoreCase = true)) {
+                                                        val chapters = EpubTextExtractor.extractChapters(file)
+                                                        LoadedBookContent(chapters.joinToString("\n\n") { it.text }, chapters)
+                                                    } else {
+                                                        val text = when (file.extension.lowercase()) {
+                                                            "docx" -> DocxTextExtractor.extract(file)
+                                                            "pdf" -> ""
+                                                            else -> file.readText()
+                                                        }
+                                                        LoadedBookContent(text, emptyList())
                                                     }
-                                                }.getOrElse { "No se pudo abrir el documento." }
+                                                }.getOrElse { LoadedBookContent("No se pudo abrir el documento.", emptyList()) }
                                             }
+                                            readerTextLayout = null
+                                            content = loaded.text
+                                            epubChapters = loaded.chapters
                                         }
                                     }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
@@ -864,7 +875,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     onPageChanged = { page ->
                                         pdfCurrentPage = page
                                         val book = selected
-                                        if (book != null) scope.launch {
+                                        if (book != null && pdfProgressReady) scope.launch {
                                             dao.saveProgress(ReadingProgressEntity(book.id, page, System.currentTimeMillis()))
                                         }
                                     }
