@@ -63,6 +63,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var bookmarks by remember { mutableStateOf(emptyList<BookmarkEntity>()) }
     var searchQuery by remember { mutableStateOf("") }
     var fontSize by remember { mutableFloatStateOf(18f) }
+    var showReaderTools by remember { mutableStateOf(false) }
+    var showBookmarks by remember { mutableStateOf(false) }
     var libraryFilter by remember { mutableStateOf("Todos") }
     var libraryQuery by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -458,7 +460,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         "Marcador ${bookmarks.size + 1}", System.currentTimeMillis()))
                                 } }
                             }) { Text("Marcar") }
+                            TextButton(onClick = { showReaderTools = !showReaderTools }) { Text(if (showReaderTools) "Ocultar herramientas" else "Herramientas") }
+                            TextButton(onClick = { showBookmarks = !showBookmarks }) { Text(if (showBookmarks) "Ocultar marcadores" else "Marcadores") }
                         }
+                        if (showReaderTools) {
                         OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar en este libro") })
                         if (searchQuery.isNotBlank()) {
                             val hits = Regex(Regex.escape(searchQuery), RegexOption.IGNORE_CASE).findAll(content).count()
@@ -622,6 +627,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
+                        }
+                        if (showBookmarks) {
                         Text("Marcadores (${bookmarks.size})", style = MaterialTheme.typography.titleSmall)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
                             items(bookmarks, key = { it.id }) { mark ->
@@ -633,10 +640,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
+                        }
                         if (selected?.localPath?.substringAfterLast('.', "").equals("pdf", ignoreCase = true) == true) {
                             PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth())
                         } else {
-                            Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp))
+                            Text(content, Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState), style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * 1.55f).sp))
                         }
                     }
                 }
