@@ -67,6 +67,13 @@ KronosRead es un lector Android gratuito y offline-first.
 - Los PDF escaneados o sin capa de texto conservan el visor visual; se informa que requieren OCR para convertirse a texto.
 - Se muestra un indicador mientras se prepara el contenido y errores legibles si no se puede extraer.
 
+## Importación web automática (v0.26.0)
+
+- El usuario introduce la URL principal del sitio y la URL del primer capítulo.
+- KronosRead intenta seguir los enlaces `rel=next` o enlaces cuyo texto indique capítulo siguiente, limitándose al mismo dominio HTTPS.
+- Antes de descargar, muestra una vista previa de los enlaces detectados; el usuario confirma la descarga del EPUB.
+- La detección es heurística y depende de que el sitio exponga enlaces de navegación reconocibles; no equivale a toda la lógica de WebToEpub ni resuelve por sí sola sitios con paginación JavaScript, autenticación o botones sin enlaces HTML.
+
 ## Limitaciones conocidas
 
 - EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
