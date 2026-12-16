@@ -365,6 +365,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             webTitleSelector = profile.titleSelector
             webRemoveSelectors = profile.removeSelectors.joinToString(", ")
             webProfileStatus = "Perfil aplicado automáticamente: ${profile.displayName}"
+        } else {
+            activeWebProfile = null
+            webProfileStatus = null
         }
     }
     fun openBook(book: DocumentEntity) {
