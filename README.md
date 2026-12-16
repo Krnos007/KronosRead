@@ -1,5 +1,12 @@
 # KronosRead
 
+## v0.27.0
+- Añade menú lateral para biblioteca, importación web, copia de seguridad, apariencia y acerca de.
+- Añade acceso directo para continuar leyendo el libro abierto más recientemente.
+- Reúne la apertura de libros en una única ruta para mantener el comportamiento consistente entre lista, cuadrícula y acceso rápido.
+
+# KronosRead
+
 **Tu imperio de lectura, offline y sin límites.**  
 Por **Kronos Empire**.
 
