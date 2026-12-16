@@ -43,6 +43,10 @@ import com.kronosempire.kronosread.web.WebBookImporter
 import com.kronosempire.kronosread.processing.TextProcessingEngine
 import com.kronosempire.kronosread.processing.CleanupOptions
 import com.kronosempire.kronosread.processing.CleanupPreview
+import com.kronosempire.kronosread.processing.ContextualFilterEngine
+import com.kronosempire.kronosread.processing.ContextualFilterRule
+import com.kronosempire.kronosread.processing.ContextualFilterPreview
+import com.kronosempire.kronosread.processing.FilterAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -192,6 +196,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var cleanupPromotions by remember { mutableStateOf(true) }
     var cleanupNavigation by remember { mutableStateOf(true) }
     var cleanupWatermarks by remember { mutableStateOf(true) }
+    var filterPattern by remember { mutableStateOf("") }
+    var filterCategory by remember { mutableStateOf("Contenido filtrado") }
+    var filterReplacement by remember { mutableStateOf("") }
+    var filterAction by remember { mutableStateOf(FilterAction.FOLD) }
+    var filterPreview by remember { mutableStateOf<ContextualFilterPreview?>(null) }
     LaunchedEffect(speechRange, isSpeaking, readerTextLayout) {
         val range = speechRange
         val layout = readerTextLayout
@@ -1261,6 +1270,48 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }) { Text("Aplicar") }
                                     }
                                     if (regexPreviewText != null) Text("Coincidencias: $regexMatches · Vista previa: " + regexPreviewText.orEmpty().take(450), style = MaterialTheme.typography.bodySmall)
+                                    Divider()
+                                    Text("Filtros contextuales · vista previa", style = MaterialTheme.typography.titleSmall)
+                                    Text("Oculta, elimina o sustituye fragmentos que coincidan con una regla. El original se conserva para deshacer.", style = MaterialTheme.typography.bodySmall)
+                                    OutlinedTextField(value = filterCategory, onValueChange = { filterCategory = it; filterPreview = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Categoría") })
+                                    OutlinedTextField(value = filterPattern, onValueChange = { filterPattern = it; filterPreview = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Patrón (expresión regular)") })
+                                    if (filterAction == FilterAction.REPLACE) {
+                                        OutlinedTextField(value = filterReplacement, onValueChange = { filterReplacement = it; filterPreview = null }, modifier = Modifier.fillMaxWidth(), label = { Text("Texto de sustitución") })
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        FilterChip(selected = filterAction == FilterAction.FOLD, onClick = { filterAction = FilterAction.FOLD; filterPreview = null }, label = { Text("Plegar") })
+                                        FilterChip(selected = filterAction == FilterAction.REMOVE, onClick = { filterAction = FilterAction.REMOVE; filterPreview = null }, label = { Text("Eliminar") })
+                                        FilterChip(selected = filterAction == FilterAction.REPLACE, onClick = { filterAction = FilterAction.REPLACE; filterPreview = null }, label = { Text("Sustituir") })
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(enabled = content.isNotBlank() && filterPattern.isNotBlank(), onClick = {
+                                            runCatching {
+                                                ContextualFilterEngine.preview(content, listOf(
+                                                    ContextualFilterRule("manual", "Filtro manual", filterCategory, filterPattern, filterAction, filterReplacement)
+                                                ))
+                                            }.onSuccess {
+                                                filterPreview = it
+                                                processingError = null
+                                                processingStatus = "Vista previa del filtro lista."
+                                            }.onFailure {
+                                                processingError = it.message ?: "No se pudo aplicar la regla."
+                                            }
+                                        }) { Text("Previsualizar filtro") }
+                                        OutlinedButton(enabled = filterPreview != null, onClick = {
+                                            filterPreview?.let { content = it.filteredText }
+                                            cleanupPreview = null
+                                            regexPreviewText = null
+                                            processingStatus = "Filtro aplicado. Puedes restaurar el texto anterior."
+                                        }) { Text("Aplicar") }
+                                    }
+                                    filterPreview?.let { preview ->
+                                        Text("Coincidencias: \${preview.totalMatches} · Vista previa: " + preview.filteredText.take(450), style = MaterialTheme.typography.bodySmall)
+                                        OutlinedButton(onClick = {
+                                            content = preview.originalText
+                                            filterPreview = null
+                                            processingStatus = "Filtro deshecho; texto anterior restaurado."
+                                        }) { Text("Deshacer filtro") }
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(onClick = {
                                             val book = selected
