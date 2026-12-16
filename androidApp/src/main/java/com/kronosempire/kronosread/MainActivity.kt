@@ -32,6 +32,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.kronosempire.kronosread.data.*
@@ -160,6 +162,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var speechReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
     var speechPosition by remember { mutableIntStateOf(0) }
+    var speechRange by remember { mutableStateOf<IntRange?>(null) }
     var speechRate by remember { mutableFloatStateOf(preferences.getFloat("speechRate", 1.0f).coerceIn(0.5f, 2.0f)) }
     var speechPitch by remember { mutableFloatStateOf(preferences.getFloat("speechPitch", 1.0f).coerceIn(0.7f, 1.5f)) }
     var sleepTimerActive by remember { mutableStateOf(false) }
@@ -180,6 +183,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             onReady = { speechReady = it },
             onSpeakingChanged = { isSpeaking = it },
             onProgress = { speechPosition = it },
+            onHighlight = { speechRange = it },
             reportError = { speechError = it }
         )
     }
@@ -779,7 +783,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.25.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.31.0", style = MaterialTheme.typography.labelSmall)
                         if (editingMetadataBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingMetadataBook = null },
@@ -1131,7 +1135,32 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     })
                                 }
                                 content.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text("No se encontró texto legible en este archivo.", Modifier.padding(24.dp)) }
-                                else -> Text(content, Modifier.fillMaxSize().verticalScroll(scrollState), onTextLayout = { readerTextLayout = it }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = when (textAlignment) { "Izquierda" -> TextAlign.Start; "Centrado" -> TextAlign.Center; else -> TextAlign.Justify }))
+                                else -> Text(
+                                    buildAnnotatedString {
+                                        append(content)
+                                        val range = speechRange
+                                        if (isSpeaking && range != null && !range.isEmpty()) {
+                                            val start = range.first.coerceIn(0, content.length)
+                                            val end = (range.last + 1).coerceIn(start, content.length)
+                                            if (end > start) addStyle(
+                                                SpanStyle(background = Color(0xFFFFD54F), color = Color(0xFF241D12)),
+                                                start,
+                                                end
+                                            )
+                                        }
+                                    },
+                                    Modifier.fillMaxSize().verticalScroll(scrollState),
+                                    onTextLayout = { readerTextLayout = it },
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = fontSize.sp,
+                                        lineHeight = (fontSize * lineSpacing).sp,
+                                        textAlign = when (textAlignment) {
+                                            "Izquierda" -> TextAlign.Start
+                                            "Centrado" -> TextAlign.Center
+                                            else -> TextAlign.Justify
+                                        }
+                                    )
+                                )
                             }
                             if (warmLightIntensity > 0f) {
                                 Box(Modifier.matchParentSize().background(Color(0xFFFFC56B).copy(alpha = warmLightIntensity)))

@@ -16,6 +16,7 @@ internal class AndroidSpeechController(
     private val onReady: (Boolean) -> Unit,
     private val onSpeakingChanged: (Boolean) -> Unit,
     private val onProgress: (Int) -> Unit,
+    private val onHighlight: (IntRange?) -> Unit,
     private val reportError: (String) -> Unit,
 ) {
     private data class ChunkInfo(val generation: Int, val start: Int, val length: Int)
@@ -47,7 +48,10 @@ internal class AndroidSpeechController(
                         currentPosition = maxOf(currentPosition, info.start + info.length)
                         onProgress(currentPosition)
                         completedChunks++
-                        if (completedChunks >= chunkCount) onSpeakingChanged(false)
+                        if (completedChunks >= chunkCount) {
+                            onHighlight(null)
+                            onSpeakingChanged(false)
+                        }
                     }
 
                     @Deprecated("Deprecated by Android")
@@ -68,6 +72,9 @@ internal class AndroidSpeechController(
                         if (info.generation != generation) return
                         currentPosition = maxOf(currentPosition, info.start + end)
                         onProgress(currentPosition)
+                        val absoluteStart = (info.start + start).coerceIn(0, fullText.length)
+                        val absoluteEnd = (info.start + end).coerceIn(absoluteStart, fullText.length)
+                        onHighlight(absoluteStart until absoluteEnd)
                     }
                 })
             }
@@ -96,6 +103,7 @@ internal class AndroidSpeechController(
         fullText = text
         languageTag = language.ifBlank { "es" }
         currentPosition = 0
+        onHighlight(null)
         startFrom(0)
     }
 
@@ -118,6 +126,7 @@ internal class AndroidSpeechController(
         fullText = ""
         currentPosition = 0
         onProgress(0)
+        onHighlight(null)
         onSpeakingChanged(false)
     }
 
@@ -143,6 +152,7 @@ internal class AndroidSpeechController(
         generation++
         val activeGeneration = generation
         utterances.clear()
+        onHighlight(null)
         val chunks = splitText(fullText, offset)
         chunkCount = chunks.size
         completedChunks = 0
