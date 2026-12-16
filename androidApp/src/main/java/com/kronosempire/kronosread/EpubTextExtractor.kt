@@ -12,7 +12,7 @@ import java.util.zip.ZipFile
  * by the package document spine. Original EPUB files remain untouched.
  * This is a text-reading fallback, not a full CSS/layout renderer.
  */
-data class EpubChapter(val title: String, val text: String)
+data class EpubChapter(val title: String, val text: String, val sourcePath: String = "")
 
 object EpubTextExtractor {
     fun extract(file: File): String = extractChapters(file).joinToString("\n\n") { it.text }
@@ -112,7 +112,8 @@ object EpubTextExtractor {
                     title = extractChapterTitle(source).ifBlank {
                         entry.name.substringAfterLast('/').substringBeforeLast('.').ifBlank { "Capítulo ${index + 1}" }
                     },
-                    text = chapterText
+                    text = chapterText,
+                    sourcePath = entry.name
                 )
             }
             require(chapters.isNotEmpty()) { "El EPUB no contiene texto legible." }

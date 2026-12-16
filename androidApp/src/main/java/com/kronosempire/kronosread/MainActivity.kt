@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class LoadedBookContent(val text: String, val chapters: List<EpubChapter>, val usePdfRenderer: Boolean = false)
+private data class PendingEpubExport(val sourcePath: String, val title: String, val translations: Map<String, String>, val targetLanguage: String)
 
 private suspend fun extractBookContent(context: Context, file: File): LoadedBookContent = withContext(Dispatchers.IO) {
     require(file.isFile && file.canRead()) { "El archivo no existe o KronosRead no puede leerlo." }
@@ -162,6 +163,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var translationError by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
     var translationGeneration by remember { mutableIntStateOf(0) }
+    var exportingTranslatedEpub by remember { mutableStateOf(false) }
+    var translatedEpubStatus by remember { mutableStateOf<String?>(null) }
+    var translatedEpubError by remember { mutableStateOf<String?>(null) }
+    var pendingTranslatedEpub by remember { mutableStateOf<PendingEpubExport?>(null) }
     var speechReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
     var speechPosition by remember { mutableIntStateOf(0) }
@@ -313,6 +318,43 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             }
     }
 
+    val translatedEpubLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/epub+zip")) { uri: Uri? ->
+        val pending = pendingTranslatedEpub
+        if (uri != null && pending != null) scope.launch {
+            exportingTranslatedEpub = true
+            translatedEpubError = null
+            translatedEpubStatus = "Creando EPUB traducido…"
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val temporary = File(context.cacheDir, "kronos-translated-${UUID.randomUUID()}.epub")
+                    try {
+                        val count = temporary.outputStream().buffered().use { output ->
+                            TranslatedEpubExporter.export(
+                                File(pending.sourcePath), output, pending.translations, pending.targetLanguage
+                            )
+                        }
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            temporary.inputStream().buffered().use { it.copyTo(output) }
+                        } ?: error("Android no permitió guardar el EPUB.")
+                        count
+                    } finally {
+                        temporary.delete()
+                    }
+                }
+            }.onSuccess { count ->
+                translatedEpubStatus = "EPUB traducido exportado: $count capítulo(s)."
+            }.onFailure { error ->
+                translatedEpubError = error.message ?: "No se pudo exportar el EPUB."
+                translatedEpubStatus = null
+            }
+            pendingTranslatedEpub = null
+            exportingTranslatedEpub = false
+        } else if (uri == null) {
+            pendingTranslatedEpub = null
+            exportingTranslatedEpub = false
+            translatedEpubStatus = "Exportación cancelada."
+        }
+    }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) scope.launch {
             backupStatus = "Preparando copia de seguridad…" 
@@ -951,7 +993,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                                 label = { Text("Origen (en)") },
-                                enabled = !isTranslating
+                                enabled = !isTranslating && !exportingTranslatedEpub
                             )
                             OutlinedTextField(
                                 value = targetLanguage,
@@ -959,7 +1001,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                                 label = { Text("Destino (es)") },
-                                enabled = !isTranslating
+                                enabled = !isTranslating && !exportingTranslatedEpub
                             )
                         }
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -983,7 +1025,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         isTranslating = false
                                     }
                                 },
-                                enabled = content.isNotBlank() && !isTranslating
+                                enabled = content.isNotBlank() && !isTranslating && !exportingTranslatedEpub
                             ) { Text(if (epubChapters.isNotEmpty()) "Traducir capítulo" else "Traducir libro") }
                             if (isTranslating) {
                                 CircularProgressIndicator(Modifier.size(20.dp).padding(start = 6.dp))
@@ -1020,6 +1062,51 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     }
                                 }
                             }
+                        }
+                        if (selected?.localPath?.substringAfterLast('.', "").equals("epub", ignoreCase = true) && epubChapters.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val book = selected
+                                    if (book != null) scope.launch {
+                                        exportingTranslatedEpub = true
+                                        translatedEpubError = null
+                                        translatedEpubStatus = "Preparando traducción de ${epubChapters.size} capítulos…"
+                                        runCatching {
+                                            require(epubChapters.sumOf { it.text.length.toLong() } <= 10_000_000L) {
+                                                "El libro supera el límite de texto de 10 millones de caracteres para la exportación segura."
+                                            }
+                                            val provider = CachedTranslationProvider(context)
+                                            val translated = linkedMapOf<String, String>()
+                                            epubChapters.forEachIndexed { index, chapter ->
+                                                require(chapter.sourcePath.isNotBlank()) { "No se pudo identificar la ruta de un capítulo." }
+                                                translatedEpubStatus = "Traduciendo capítulo ${index + 1} de ${epubChapters.size}…"
+                                                translated[chapter.sourcePath] = provider.translate(chapter.text, sourceLanguage, targetLanguage)
+                                            }
+                                            require(translated.size == epubChapters.size) { "No se tradujeron todos los capítulos." }
+                                            pendingTranslatedEpub = PendingEpubExport(
+                                                book.localPath, book.title, translated, targetLanguage
+                                            )
+                                            translatedEpubLauncher.launch(
+                                                book.title.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80) + "-traducido.epub"
+                                            )
+                                        }.onFailure { error ->
+                                            translatedEpubError = error.message ?: "No se pudo traducir el EPUB."
+                                            translatedEpubStatus = null
+                                            exportingTranslatedEpub = false
+                                        }
+                                    }
+                                },
+                                enabled = !exportingTranslatedEpub && !isTranslating
+                            ) {
+                                if (exportingTranslatedEpub) CircularProgressIndicator(Modifier.size(18.dp))
+                                else Text("Traducir y exportar EPUB completo")
+                            }
+                            translatedEpubStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            translatedEpubError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                            Text(
+                                "Se traducirán todos los capítulos. El EPUB conservará su índice, estilos, imágenes y demás recursos.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
