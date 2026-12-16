@@ -24,9 +24,9 @@ internal fun extractChapterText(document: org.jsoup.nodes.Document, selector: St
         else -> throw IllegalArgumentException("Modo de selector no válido: $selectorMode")
     }
     require(nodes.isNotEmpty()) { "El selector $selectorMode «$query» no encontró contenido." }
-    return nodes.joinToString("\\n\\n") { it.text() }
-        .replace(Regex("[\\\\t ]+"), " ")
-        .replace(Regex("\\\\n{3,}"), "\\n\\n")
+    return nodes.joinToString("\n\n") { it.text() }
+        .replace(Regex("[\\t ]+"), " ")
+        .replace(Regex("\\n{3,}"), "\n\n")
         .trim()
 }
 
