@@ -109,6 +109,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var contentLoadError by remember { mutableStateOf<String?>(null) }
     var pdfUseVisualReader by remember { mutableStateOf(false) }
     var epubChapters by remember { mutableStateOf(emptyList<EpubChapter>()) }
+    var selectedChapterIndex by remember { mutableIntStateOf(0) }
     var chapterMenuOpen by remember { mutableStateOf(false) }
     var readerTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val preferences = remember(context) { context.getSharedPreferences("kronosread_settings", Context.MODE_PRIVATE) }
@@ -229,6 +230,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     LaunchedEffect(selected?.id) {
         translatedContent = null
         translationError = null
+        selectedChapterIndex = 0
         speechController.stop()
         speechPosition = 0
         speechError = null
@@ -243,8 +245,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             content = ""
             val loaded = runCatching { extractBookContent(context, File(book.localPath)) }
             readerTextLayout = null
-            loaded.onSuccess { content = it.text; epubChapters = it.chapters; pdfUseVisualReader = it.usePdfRenderer }
-            loaded.onFailure { contentLoadError = it.message ?: "No se pudo extraer el texto del documento."; epubChapters = emptyList(); pdfUseVisualReader = false }
+            loaded.onSuccess { content = it.text; epubChapters = it.chapters; selectedChapterIndex = 0; pdfUseVisualReader = it.usePdfRenderer }
+            loaded.onFailure { contentLoadError = it.message ?: "No se pudo extraer el texto del documento."; epubChapters = emptyList(); selectedChapterIndex = 0; pdfUseVisualReader = false }
             isLoadingContent = false
         }
     }
@@ -862,6 +864,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 text = { Text("${index + 1}. ${chapter.title}", maxLines = 1) },
                                                 onClick = {
                                                     chapterMenuOpen = false
+                                                    selectedChapterIndex = index
+                                                    translatedContent = null
+                                                    translationError = null
                                                     val layout = readerTextLayout
                                                     if (layout != null && content.isNotEmpty()) {
                                                         val safeOffset = targetOffset.coerceIn(0, content.length - 1)
@@ -958,15 +963,17 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         isTranslating = true
                                         translationError = null
                                         translatedContent = null
+                                        val chapter = epubChapters.getOrNull(selectedChapterIndex)
+                                        val textToTranslate = chapter?.text?.takeIf { it.isNotBlank() } ?: content
                                         runCatching {
-                                            CachedTranslationProvider(context).translate(content, sourceLanguage, targetLanguage)
+                                            CachedTranslationProvider(context).translate(textToTranslate, sourceLanguage, targetLanguage)
                                         }.onSuccess { translatedContent = it }
                                             .onFailure { translationError = it.message ?: "No se pudo traducir el texto." }
                                         isTranslating = false
                                     }
                                 },
                                 enabled = content.isNotBlank() && !isTranslating
-                            ) { Text("Traducir") }
+                            ) { Text(if (epubChapters.isNotEmpty()) "Traducir capítulo" else "Traducir libro") }
                             if (isTranslating) {
                                 CircularProgressIndicator(Modifier.size(20.dp).padding(start = 6.dp))
                                 Text("Preparando modelo o traduciendo…", style = MaterialTheme.typography.bodySmall)
@@ -983,7 +990,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         if (translatedContent != null) {
                             Card(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                    Text("Traducción", style = MaterialTheme.typography.titleSmall)
+                                    Text(if (epubChapters.isNotEmpty()) "Traducción · ${epubChapters.getOrNull(selectedChapterIndex)?.title ?: "Capítulo"}" else "Traducción del libro", style = MaterialTheme.typography.titleSmall)
                                     Text(translatedContent.orEmpty(), Modifier.verticalScroll(rememberScrollState()))
                                 }
                             }

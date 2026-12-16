@@ -13,8 +13,8 @@ android {
         applicationId = "com.kronosempire.kronosread"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "0.32.0"
+        versionCode = 36
+        versionName = "0.33.0"
     }
 
     buildFeatures { compose = true }
