@@ -1,5 +1,12 @@
 # KronosRead
 
+## v0.49.0
+- Guarda perfiles de extracción por dominio de forma local en el dispositivo y los aplica automáticamente al reconocer el sitio.
+- Permite definir selectores de contenido, título y elementos que deben eliminarse antes de extraer el texto.
+- Usa un detector heurístico de contenido como respaldo cuando no existe un elemento `article`.
+- Respeta la demora configurada por sitio durante la detección y descarga de capítulos.
+- Añade pruebas para limpieza de anuncios, detección de contenido y títulos configurables.
+
 ## v0.48.0
 - Añade el modelo nativo de perfiles de extracción por dominio, con selectores de contenido, título, capítulos, limpieza y siguiente capítulo.
 - Valida los perfiles y selecciona la regla de dominio más específica, incluyendo subdominios.
