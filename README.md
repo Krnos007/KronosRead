@@ -1,5 +1,9 @@
 # KronosRead
 
+## v0.34.0
+- Añade vista bilingüe opcional para consultar el texto original junto a la traducción del documento o capítulo activo.
+- La vista bilingüe no modifica el archivo original ni altera la caché de traducción.
+
 ## v0.33.0
 - Permite traducir el capítulo EPUB seleccionado sin tener que traducir el libro completo.
 - Conserva la traducción en caché local; para otros formatos mantiene la traducción del texto completo.

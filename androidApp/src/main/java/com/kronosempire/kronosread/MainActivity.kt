@@ -158,8 +158,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var sourceLanguage by remember { mutableStateOf("en") }
     var targetLanguage by remember { mutableStateOf("es") }
     var translatedContent by remember { mutableStateOf<String?>(null) }
+    var showBilingualTranslation by remember { mutableStateOf(false) }
     var translationError by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
+    var translationGeneration by remember { mutableIntStateOf(0) }
     var speechReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
     var speechPosition by remember { mutableIntStateOf(0) }
@@ -228,9 +230,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             .apply()
     }
     LaunchedEffect(selected?.id) {
+        translationGeneration++
         translatedContent = null
         translationError = null
         selectedChapterIndex = 0
+        showBilingualTranslation = false
         speechController.stop()
         speechPosition = 0
         speechError = null
@@ -865,8 +869,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 onClick = {
                                                     chapterMenuOpen = false
                                                     selectedChapterIndex = index
+                                                    translationGeneration++
                                                     translatedContent = null
                                                     translationError = null
+                                                    showBilingualTranslation = false
                                                     val layout = readerTextLayout
                                                     if (layout != null && content.isNotEmpty()) {
                                                         val safeOffset = targetOffset.coerceIn(0, content.length - 1)
@@ -960,6 +966,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             Button(
                                 onClick = {
                                     scope.launch {
+                                        translationGeneration++
+                                        val requestGeneration = translationGeneration
                                         isTranslating = true
                                         translationError = null
                                         translatedContent = null
@@ -967,8 +975,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         val textToTranslate = chapter?.text?.takeIf { it.isNotBlank() } ?: content
                                         runCatching {
                                             CachedTranslationProvider(context).translate(textToTranslate, sourceLanguage, targetLanguage)
-                                        }.onSuccess { translatedContent = it }
-                                            .onFailure { translationError = it.message ?: "No se pudo traducir el texto." }
+                                        }.onSuccess {
+                                            if (requestGeneration == translationGeneration) translatedContent = it
+                                        }.onFailure {
+                                            if (requestGeneration == translationGeneration) translationError = it.message ?: "No se pudo traducir el texto."
+                                        }
                                         isTranslating = false
                                     }
                                 },
@@ -988,10 +999,25 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         if (translatedContent != null) {
-                            Card(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                            Card(Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(if (epubChapters.isNotEmpty()) "Traducción · ${epubChapters.getOrNull(selectedChapterIndex)?.title ?: "Capítulo"}" else "Traducción del libro", style = MaterialTheme.typography.titleSmall)
-                                    Text(translatedContent.orEmpty(), Modifier.verticalScroll(rememberScrollState()))
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text("Mostrar original y traducción", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                        Switch(
+                                            checked = showBilingualTranslation,
+                                            onCheckedChange = { showBilingualTranslation = it }
+                                        )
+                                    }
+                                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (showBilingualTranslation) {
+                                            Text("Original", style = MaterialTheme.typography.labelLarge)
+                                            Text(epubChapters.getOrNull(selectedChapterIndex)?.text ?: content)
+                                            HorizontalDivider()
+                                            Text("Traducción", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                        Text(translatedContent.orEmpty())
+                                    }
                                 }
                             }
                         }
