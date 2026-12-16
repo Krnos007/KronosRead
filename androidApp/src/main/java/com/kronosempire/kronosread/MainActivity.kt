@@ -177,6 +177,24 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var regexMatches by remember { mutableIntStateOf(0) }
     var processingError by remember { mutableStateOf<String?>(null) }
     var processingStatus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(speechRange, isSpeaking, readerTextLayout) {
+        val range = speechRange
+        val layout = readerTextLayout
+        if (isSpeaking && range != null && !range.isEmpty() && layout != null && content.isNotEmpty()) {
+            val offset = range.first.coerceIn(0, content.length)
+            val line = layout.getLineForOffset(offset)
+            val lineTop = layout.getLineTop(line).toInt()
+            val viewport = scrollState.viewportSize
+            if (viewport > 0) {
+                val target = (lineTop - viewport / 3).coerceIn(0, scrollState.maxValue)
+                val current = scrollState.value
+                if (kotlin.math.abs(target - current) > viewport / 5) {
+                    scrollState.animateScrollTo(target)
+                }
+            }
+        }
+    }
+
     val speechController = remember(context) {
         AndroidSpeechController(
             context = context,
@@ -783,7 +801,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                             }
                         }
-                        Text("Kronos Empire · Versión 0.31.0", style = MaterialTheme.typography.labelSmall)
+                        Text("Kronos Empire · Versión 0.32.0", style = MaterialTheme.typography.labelSmall)
                         if (editingMetadataBook != null) {
                             AlertDialog(
                                 onDismissRequest = { editingMetadataBook = null },
