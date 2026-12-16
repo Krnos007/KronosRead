@@ -226,6 +226,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                     pushStringAnnotation("kronos-fold", fragment.id)
                     if (fragment.id in expandedFoldIds) {
                         append(fragment.originalText)
+                        append("〔ocultar〕")
                     } else {
                         append("〔" + fragment.category + " · mostrar〕")
                     }
@@ -301,6 +302,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             .apply()
     }
     LaunchedEffect(selected?.id) {
+        activeFoldFragments = emptyList()
+        expandedFoldIds = emptySet()
         translationGeneration++
         translatedContent = null
         translationError = null
