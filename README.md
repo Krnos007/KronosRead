@@ -1,5 +1,9 @@
 # KronosRead
 
+## v0.35.0
+- Añade exportación de EPUB traducido completo: traduce todos los capítulos y conserva el paquete, orden de lectura, navegación, estilos y recursos originales.
+- Actualiza el idioma del paquete EPUB al idioma de destino; reemplaza el texto de cada capítulo sin modificar el archivo de origen.
+
 ## v0.34.0
 - Añade vista bilingüe opcional para consultar el texto original junto a la traducción del documento o capítulo activo.
 - La vista bilingüe no modifica el archivo original ni altera la caché de traducción.
