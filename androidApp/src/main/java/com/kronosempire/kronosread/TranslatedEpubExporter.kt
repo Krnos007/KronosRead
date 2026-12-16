@@ -1,6 +1,5 @@
 package com.kronosempire.kronosread
 
-import android.net.Uri
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 import org.jsoup.nodes.Document
@@ -18,6 +17,7 @@ import java.util.zip.ZipOutputStream
  */
 object TranslatedEpubExporter {
     private const val MAX_ENTRY_BYTES = 512L * 1024L * 1024L
+    private const val MAX_REWRITE_ENTRY_BYTES = 20L * 1024L * 1024L
     private const val MAX_TOTAL_BYTES = 1024L * 1024L * 1024L
 
     fun export(
@@ -64,24 +64,29 @@ object TranslatedEpubExporter {
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
                     if (entry.name == "mimetype") continue
-                    val original = readBounded(input, entry)
-                    totalBytes += original.size
-                    require(totalBytes <= MAX_TOTAL_BYTES) { "El EPUB supera el límite de 1 GB." }
-
-                    val replacement = when {
-                        translatedChapters.containsKey(entry.name) -> {
+                    val chapterTranslation = translatedChapters[entry.name]
+                    if (chapterTranslation != null || entry.name == packagePath) {
+                        val original = readBounded(input, entry, MAX_REWRITE_ENTRY_BYTES)
+                        val rewritten = if (chapterTranslation != null) {
                             replaced++
-                            translateXhtml(original, translatedChapters.getValue(entry.name)).toByteArray(Charsets.UTF_8)
+                            translateXhtml(original, chapterTranslation).toByteArray(Charsets.UTF_8)
+                        } else {
+                            updatePackageLanguage(original, safeLanguage).toByteArray(Charsets.UTF_8)
                         }
-                        entry.name == packagePath -> updatePackageLanguage(original, safeLanguage).toByteArray(Charsets.UTF_8)
-                        else -> original
+                        totalBytes += rewritten.size
+                        require(totalBytes <= MAX_TOTAL_BYTES) { "El EPUB supera el límite de 1 GB." }
+                        zip.putNextEntry(ZipEntry(entry.name).apply {
+                            if (entry.time >= 0L) time = entry.time
+                        })
+                        zip.write(rewritten)
+                        zip.closeEntry()
+                    } else {
+                        zip.putNextEntry(ZipEntry(entry.name).apply {
+                            if (entry.time >= 0L) time = entry.time
+                        })
+                        totalBytes += copyBounded(input, entry, zip, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES - totalBytes)
+                        zip.closeEntry()
                     }
-                    val outEntry = ZipEntry(entry.name).apply {
-                        if (entry.time >= 0L) time = entry.time
-                    }
-                    zip.putNextEntry(outEntry)
-                    zip.write(replacement)
-                    zip.closeEntry()
                 }
                 require(replaced == translatedChapters.size) { "No se pudieron incorporar todos los capítulos traducidos." }
                 zip.finish()
@@ -92,8 +97,8 @@ object TranslatedEpubExporter {
         }
     }
 
-    private fun readBounded(zip: ZipFile, entry: ZipEntry): ByteArray {
-        require(entry.size <= MAX_ENTRY_BYTES || entry.size == -1L) { "Entrada demasiado grande: ${entry.name}" }
+    private fun readBounded(zip: ZipFile, entry: ZipEntry, limit: Long): ByteArray {
+        require(entry.size <= limit || entry.size == -1L) { "Entrada demasiado grande: ${entry.name}" }
         return zip.getInputStream(entry).use { stream ->
             val out = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
@@ -102,16 +107,32 @@ object TranslatedEpubExporter {
                 val count = stream.read(buffer)
                 if (count < 0) break
                 total += count
-                require(total <= MAX_ENTRY_BYTES) { "Entrada demasiado grande: ${entry.name}" }
+                require(total <= limit) { "Entrada demasiado grande: ${entry.name}" }
                 out.write(buffer, 0, count)
             }
             out.toByteArray()
         }
     }
 
+    private fun copyBounded(zip: ZipFile, entry: ZipEntry, output: ZipOutputStream, entryLimit: Long, totalLimit: Long): Long {
+        require(entry.size <= entryLimit || entry.size == -1L) { "Entrada demasiado grande: ${entry.name}" }
+        return zip.getInputStream(entry).use { stream ->
+            val buffer = ByteArray(8192)
+            var copied = 0L
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                copied += count
+                require(copied <= entryLimit && copied <= totalLimit) { "El EPUB supera los límites permitidos." }
+                output.write(buffer, 0, count)
+            }
+            copied
+        }
+    }
+
     private fun readPackagePath(zip: ZipFile): String? {
         val entry = zip.getEntry("META-INF/container.xml") ?: return null
-        val document = Jsoup.parse(readBounded(zip, entry).toString(Charsets.UTF_8), "", Parser.xmlParser())
+        val document = Jsoup.parse(readBounded(zip, entry, 5L * 1024L * 1024L).toString(Charsets.UTF_8), "", Parser.xmlParser())
         val path = document.getElementsByTag("rootfile").firstOrNull()?.attr("full-path").orEmpty()
         return path.takeIf { it.isNotBlank() && !it.startsWith("/") && !it.split('/').contains("..") }
     }
