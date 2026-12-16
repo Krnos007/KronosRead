@@ -1,5 +1,9 @@
 # KronosRead
 
+## v0.33.0
+- Permite traducir el capítulo EPUB seleccionado sin tener que traducir el libro completo.
+- Conserva la traducción en caché local; para otros formatos mantiene la traducción del texto completo.
+
 ## v0.32.0
 - Desplaza suavemente el lector para mantener visible el fragmento pronunciado por TTS.
 - El seguimiento se activa únicamente durante la narración y respeta la posición cuando el fragmento permanece dentro de la zona visible.
