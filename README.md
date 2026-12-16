@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.30.0
+- Conserva entre sesiones la velocidad y el tono elegidos para la lectura en voz alta.
+- Recupera los valores guardados al iniciar, limitándolos a los rangos admitidos por el motor de Android.
+
+# KronosRead
+
 ## v0.29.1
 - Permite restaurar copias de seguridad válidas de bibliotecas vacías.
 
