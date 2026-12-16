@@ -13,6 +13,23 @@ import java.util.zip.ZipOutputStream
 
 internal data class WebChapter(val title: String, val sourceUrl: String, val text: String)
 
+internal fun extractChapterText(document: org.jsoup.nodes.Document, selector: String, selectorMode: String): String {
+    val query = selector.trim().ifBlank { if (selectorMode.equals("XPath", true)) "//article" else "article" }
+    val nodes = when (selectorMode.uppercase()) {
+        "CSS" -> {
+            val selected = document.select(query)
+            if (selected.isEmpty() && query == "article") document.select("main, body").take(1) else selected
+        }
+        "XPATH" -> document.selectXpath(query)
+        else -> throw IllegalArgumentException("Modo de selector no válido: $selectorMode")
+    }
+    require(nodes.isNotEmpty()) { "El selector $selectorMode «$query» no encontró contenido." }
+    return nodes.joinToString("\\n\\n") { it.text() }
+        .replace(Regex("[\\\\t ]+"), " ")
+        .replace(Regex("\\\\n{3,}"), "\\n\\n")
+        .trim()
+}
+
 internal class WebBookImporter {
     suspend fun discoverChapterUrls(
         siteUrl: String,
@@ -80,6 +97,7 @@ internal class WebBookImporter {
         cssSelector: String,
         destination: File,
         onProgress: (String) -> Unit,
+        selectorMode: String = "CSS",
     ): File = withContext(Dispatchers.IO) {
         val urls = rawUrls.map(String::trim).filter(String::isNotEmpty).distinct()
         require(urls.isNotEmpty()) { "Introduce al menos una dirección web." }
@@ -99,12 +117,8 @@ internal class WebBookImporter {
                 .followRedirects(true)
                 .get()
 
-            val selected = document.select(selector)
-            val nodes = if (selected.isEmpty() && selector == "article") {
-                document.select("main, body").take(1)
-            } else selected
-            require(nodes.isNotEmpty()) { "El selector CSS «$selector» no encontró contenido en $url" }
-            val text = nodes.joinToString("\n\n") { it.text() }
+            val text = extractChapterText(document, selector, selectorMode)
+            require(text.isNotBlank()) { "El selector $selectorMode «$selector» no encontró contenido en $url" }
                 .replace(Regex("[\\t ]+"), " ")
                 .replace(Regex("\\n{3,}"), "\n\n")
                 .trim()
