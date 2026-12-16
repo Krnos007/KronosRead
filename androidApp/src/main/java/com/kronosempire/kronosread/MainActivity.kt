@@ -189,6 +189,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var webSiteUrl by remember { mutableStateOf("") }
     var webFirstChapterUrl by remember { mutableStateOf("") }
     var detectedWebUrls by remember { mutableStateOf(emptyList<String>()) }
+    var selectedWebUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
     var webCssSelector by remember { mutableStateOf("article") }
     var webSelectorMode by remember { mutableStateOf(preferences.getString("webSelectorMode", "CSS") ?: "CSS") }
     var webTitleSelector by remember { mutableStateOf("h1") }
@@ -899,8 +900,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Crear EPUB desde páginas web", style = MaterialTheme.typography.titleSmall)
                                     OutlinedTextField(value = webBookTitle, onValueChange = { webBookTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Título del libro") })
-                                    OutlinedTextField(value = webSiteUrl, onValueChange = { webSiteUrl = it; detectedWebUrls = emptyList() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL principal del sitio") })
-                                    OutlinedTextField(value = webFirstChapterUrl, onValueChange = { webFirstChapterUrl = it; detectedWebUrls = emptyList() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL del primer capítulo") })
+                                    OutlinedTextField(value = webSiteUrl, onValueChange = { webSiteUrl = it; detectedWebUrls = emptyList(); selectedWebUrls = emptySet() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL principal del sitio") })
+                                    OutlinedTextField(value = webFirstChapterUrl, onValueChange = { webFirstChapterUrl = it; detectedWebUrls = emptyList(); selectedWebUrls = emptySet() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL del primer capítulo") })
                                     OutlinedTextField(value = webCssSelector, onValueChange = { webCssSelector = it; activeWebProfile = activeWebProfile?.copy(contentSelector = it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (webSelectorMode == "CSS") "Selector CSS del texto" else "Expresión XPath del texto") })
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(selected = webSelectorMode == "CSS", onClick = { webSelectorMode = "CSS"; activeWebProfile = null; preferences.edit().putString("webSelectorMode", "CSS").apply() }, label = { Text("CSS") })
@@ -938,8 +939,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                             webImportError = null
                                             webImportStatus = "Detectando capítulos…"
                                             detectedWebUrls = emptyList()
+                                            selectedWebUrls = emptySet()
                                             try {
                                                 detectedWebUrls = WebBookImporter().discoverChapterUrls(webSiteUrl, webFirstChapterUrl, onProgress = { message -> scope.launch { webImportStatus = message } }, profile = activeWebProfile)
+                                                selectedWebUrls = detectedWebUrls.toSet()
                                                 webImportStatus = "Se detectaron ${detectedWebUrls.size} capítulos. Revisa la vista previa."
                                             } catch (error: Throwable) {
                                                 webImportError = error.message ?: "No se pudieron detectar capítulos."
@@ -949,24 +952,47 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }
                                     }) { Text("Detectar capítulos") }
                                     if (detectedWebUrls.isNotEmpty()) {
-                                        Text("Vista previa · ${detectedWebUrls.size} capítulos", style = MaterialTheme.typography.labelLarge)
-                                        Text(detectedWebUrls.take(5).joinToString("\\n"), style = MaterialTheme.typography.bodySmall, maxLines = 5)
-                                        if (detectedWebUrls.size > 5) Text("… y ${detectedWebUrls.size - 5} más", style = MaterialTheme.typography.bodySmall)
+                                        Text("Capítulos detectados · ${selectedWebUrls.size}/${detectedWebUrls.size} seleccionados", style = MaterialTheme.typography.labelLarge)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            TextButton(onClick = { selectedWebUrls = detectedWebUrls.toSet() }) { Text("Todos") }
+                                            TextButton(onClick = { selectedWebUrls = emptySet() }) { Text("Ninguno") }
+                                            TextButton(onClick = { selectedWebUrls = detectedWebUrls.filterNot { it in selectedWebUrls }.toSet() }) { Text("Invertir") }
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            detectedWebUrls.forEachIndexed { index, chapterUrl ->
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Checkbox(
+                                                        checked = chapterUrl in selectedWebUrls,
+                                                        onCheckedChange = { checked ->
+                                                            selectedWebUrls = if (checked) selectedWebUrls + chapterUrl else selectedWebUrls - chapterUrl
+                                                        }
+                                                    )
+                                                    Text(
+                                                        text = "${index + 1}. ${chapterUrl.substringAfterLast('/').ifBlank { chapterUrl }}",
+                                                        modifier = Modifier.weight(1f),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        maxLines = 2
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                    Button(enabled = detectedWebUrls.isNotEmpty() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
+                                    Button(enabled = selectedWebUrls.isNotEmpty() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
                                         scope.launch {
                                             isDownloadingWeb = true
                                             webImportError = null
                                             webImportStatus = "Descargando capítulos…"
                                             try {
                                                 val target = File(context.filesDir, "library/web-${UUID.randomUUID()}.epub")
-                                                val saved = WebBookImporter().downloadAsEpub(webBookTitle, detectedWebUrls, webCssSelector, target, onProgress = { message ->
+                                                val chaptersToDownload = detectedWebUrls.filter { it in selectedWebUrls }
+                                                val saved = WebBookImporter().downloadAsEpub(webBookTitle, chaptersToDownload, webCssSelector, target, onProgress = { message ->
                                                     scope.launch { webImportStatus = message }
                                                 }, selectorMode = webSelectorMode, profile = activeWebProfile)
                                                 val title = webBookTitle.ifBlank { "Libro web" }
                                                 dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), title, saved.absolutePath, System.currentTimeMillis()))
                                                 webImportStatus = "EPUB creado y añadido a tu biblioteca."
                                                 detectedWebUrls = emptyList()
+                                                selectedWebUrls = emptySet()
                                             } catch (error: Throwable) {
                                                 webImportError = error.message ?: "No se pudo importar el contenido web."
                                             } finally {
