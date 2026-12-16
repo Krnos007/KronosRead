@@ -56,4 +56,15 @@ class ContextualFilterEngineTest {
         }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
     }
+    @Test
+    fun rulesForBookIncludesGlobalAndMatchingBookRulesOnly() {
+        val rules = listOf(
+            ContextualFilterRule("global", "Global", "General", "ad", FilterAction.REMOVE),
+            ContextualFilterRule("book-a", "Book A", "Spoiler", "spoiler", FilterAction.FOLD, scopeBookId = "a"),
+            ContextualFilterRule("book-b", "Book B", "Promo", "promo", FilterAction.REMOVE, scopeBookId = "b")
+        )
+
+        assertEquals(listOf("global", "book-a"), ContextualFilterEngine.rulesForBook(rules, "a").map { it.id })
+    }
+
 }
