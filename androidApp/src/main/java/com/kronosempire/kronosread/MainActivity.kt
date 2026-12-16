@@ -41,6 +41,8 @@ import com.kronosempire.kronosread.translation.CachedTranslationProvider
 import com.kronosempire.kronosread.speech.AndroidSpeechController
 import com.kronosempire.kronosread.web.WebBookImporter
 import com.kronosempire.kronosread.processing.TextProcessingEngine
+import com.kronosempire.kronosread.processing.CleanupOptions
+import com.kronosempire.kronosread.processing.CleanupPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -185,6 +187,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var regexMatches by remember { mutableIntStateOf(0) }
     var processingError by remember { mutableStateOf<String?>(null) }
     var processingStatus by remember { mutableStateOf<String?>(null) }
+    var cleanupPreview by remember { mutableStateOf<CleanupPreview?>(null) }
+    var cleanupDuplicates by remember { mutableStateOf(true) }
+    var cleanupPromotions by remember { mutableStateOf(true) }
+    var cleanupNavigation by remember { mutableStateOf(true) }
+    var cleanupWatermarks by remember { mutableStateOf(true) }
     LaunchedEffect(speechRange, isSpeaking, readerTextLayout) {
         val range = speechRange
         val layout = readerTextLayout
@@ -1186,12 +1193,54 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("Procesar una copia en memoria", style = MaterialTheme.typography.titleSmall)
                                     Text("El archivo original no se modifica. Puedes restaurarlo o guardar el resultado como un TXT independiente.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Limpieza inteligente · vista previa reversible", style = MaterialTheme.typography.titleSmall)
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = cleanupDuplicates, onCheckedChange = { cleanupDuplicates = it; cleanupPreview = null })
+                                        Text("Duplicados consecutivos")
+                                    }
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = cleanupPromotions, onCheckedChange = { cleanupPromotions = it; cleanupPreview = null })
+                                        Text("Promociones y llamadas a suscribirse")
+                                    }
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = cleanupNavigation, onCheckedChange = { cleanupNavigation = it; cleanupPreview = null })
+                                        Text("Navegación y números de página")
+                                    }
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = cleanupWatermarks, onCheckedChange = { cleanupWatermarks = it; cleanupPreview = null })
+                                        Text("Marcas de agua y avisos de plataforma")
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(enabled = content.isNotBlank(), onClick = {
+                                            cleanupPreview = TextProcessingEngine.previewCleanup(
+                                                content,
+                                                CleanupOptions(cleanupDuplicates, cleanupPromotions, cleanupNavigation, cleanupWatermarks)
+                                            )
+                                            processingError = null
+                                            processingStatus = "Vista previa preparada. Revisa el resultado antes de aplicarlo."
+                                        }) { Text("Previsualizar limpieza") }
+                                        OutlinedButton(enabled = cleanupPreview != null, onClick = {
+                                            cleanupPreview?.let { content = it.cleanedText }
+                                            regexPreviewText = null
+                                            processingStatus = "Limpieza aplicada. Puedes deshacerla."
+                                        }) { Text("Aplicar") }
+                                    }
+                                    cleanupPreview?.let { preview ->
+                                        Text("Elementos detectados: ${preview.totalRemoved} · duplicados: ${preview.removedDuplicates} · promociones: ${preview.removedPromotions} · navegación: ${preview.removedNavigation} · marcas: ${preview.removedWatermarks}", style = MaterialTheme.typography.bodySmall)
+                                        Text("Vista previa: " + preview.cleanedText.take(650), style = MaterialTheme.typography.bodySmall)
+                                        OutlinedButton(onClick = {
+                                            content = preview.originalText
+                                            cleanupPreview = null
+                                            processingStatus = "Cambios deshechos; texto anterior restaurado."
+                                        }) { Text("Deshacer / restaurar texto previo") }
+                                    }
                                     Button(enabled = content.isNotBlank(), onClick = {
                                         content = TextProcessingEngine.cleanWebText(content)
+                                        cleanupPreview = null
                                         regexPreviewText = null
                                         processingError = null
-                                        processingStatus = "Limpieza aplicada en memoria."
-                                    }) { Text("Limpiar ruido web y espacios") }
+                                        processingStatus = "Limpieza básica aplicada en memoria."
+                                    }) { Text("Limpieza rápida básica") }
                                     OutlinedTextField(value = regexPattern, onValueChange = { regexPattern = it; regexPreviewText = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Buscar (expresión regular)") })
                                     OutlinedTextField(value = regexReplacement, onValueChange = { regexReplacement = it; regexPreviewText = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Reemplazar por") })
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1207,6 +1256,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         OutlinedButton(enabled = regexPreviewText != null, onClick = {
                                             content = regexPreviewText.orEmpty()
                                             regexPreviewText = null
+                                            cleanupPreview = null
                                             processingStatus = "Sustitución aplicada."
                                         }) { Text("Aplicar") }
                                     }
