@@ -40,8 +40,8 @@ internal object TextProcessingEngine {
     )
 
     fun previewCleanup(input: String, options: CleanupOptions = CleanupOptions()): CleanupPreview {
-        val normalized = input.replace("\\r\\n", "\\n").replace('\\r', '\\n')
-        val blocks = Regex("\\n[ \\t]*\\n+").split(normalized)
+        val normalized = input.replace("\r\n", "\n").replace('\r', '\n')
+        val blocks = Regex("\n[ \t]*\n+").split(normalized)
         val output = mutableListOf<String>()
         var duplicates = 0
         var promotions = 0
@@ -50,15 +50,16 @@ internal object TextProcessingEngine {
         var previousKey: String? = null
 
         for (rawBlock in blocks) {
-            val block = rawBlock.lines().joinToString("\\n") { it.replace(Regex("[\\\\t ]+"), " ").trim() }.trim()
+            val block = rawBlock.lines().joinToString("\n") {
+                it.replace(Regex("[\t ]+"), " ").trim()
+            }.trim()
             if (block.isBlank()) continue
             val key = block.lowercase().replace(Regex("\\s+"), " ").trim()
             if (options.removeDuplicateParagraphs && key.length >= 35 && key == previousKey) {
                 duplicates++
                 continue
             }
-            val lines = block.lines()
-            val kept = lines.filter { line ->
+            val kept = block.lines().filter { line ->
                 val normalizedLine = line.trim()
                 when {
                     options.removeNavigationLines && navigationLines.any { it.matches(normalizedLine) } -> { navigation++; false }
@@ -67,7 +68,7 @@ internal object TextProcessingEngine {
                     else -> true
                 }
             }
-            val result = kept.joinToString("\\n").trim()
+            val result = kept.joinToString("\n").trim()
             if (result.isNotBlank()) {
                 output += result
                 previousKey = result.lowercase().replace(Regex("\\s+"), " ").trim()
@@ -75,20 +76,19 @@ internal object TextProcessingEngine {
                 previousKey = null
             }
         }
-        val cleaned = output.joinToString("\\n\\n").replace(Regex("\\n{3,}"), "\\n\\n").trim()
+        val cleaned = output.joinToString("\n\n").replace(Regex("\n{3,}"), "\n\n").trim()
         return CleanupPreview(input, cleaned, duplicates, promotions, navigation, watermarks)
     }
 
     fun cleanWebText(input: String): String {
         val withoutScripts = input
-            .replace(Regex("(?is)<(script|style|noscript)[^>]*>.*?</\\\\1>"), " ")
+            .replace(Regex("(?is)<(script|style|noscript)[^>]*>.*?</\\1>"), " ")
             .replace(Regex("(?s)<[^>]+>"), " ")
             .replace("&nbsp;", " ", ignoreCase = true)
             .replace("&amp;", "&", ignoreCase = true)
-            .replace("&quot;", "\\\"", ignoreCase = true)
+            .replace("&quot;", "\"", ignoreCase = true)
             .replace("&#39;", "'", ignoreCase = true)
         return previewCleanup(withoutScripts).cleanedText
-            .replace(Regex("[\\\\t ]+"), " ")
     }
 
     fun previewRegex(
