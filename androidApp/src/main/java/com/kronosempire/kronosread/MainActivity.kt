@@ -348,7 +348,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 "El formato de copia no es compatible."
                             }
                             val docsJson = manifest.optJSONArray("documents") ?: error("La copia no contiene la lista de libros.")
-                            require(docsJson.length() in 1..1000) { "La copia no contiene libros o supera el límite de 1000 libros." }
+                            require(docsJson.length() in 0..1000) { "La copia supera el límite de 1000 libros." }
                             val documents = mutableListOf<DocumentEntity>()
                             val validIds = mutableSetOf<String>()
                             var totalExtracted = 0L
