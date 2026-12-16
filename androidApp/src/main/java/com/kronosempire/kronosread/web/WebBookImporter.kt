@@ -13,14 +13,24 @@ import java.util.zip.ZipOutputStream
 
 internal data class WebChapter(val title: String, val sourceUrl: String, val text: String)
 
-internal fun extractChapterText(document: org.jsoup.nodes.Document, selector: String, selectorMode: String): String {
+internal fun extractChapterText(
+    document: org.jsoup.nodes.Document,
+    selector: String,
+    selectorMode: String,
+    removeSelectors: List<String> = emptyList(),
+): String {
+    val cleanDocument = document.clone()
+    removeSelectors.filter(String::isNotBlank).forEach { rule ->
+        runCatching { cleanDocument.select(rule).remove() }
+    }
     val query = selector.trim().ifBlank { if (selectorMode.equals("XPath", true)) "//article" else "article" }
     val nodes = when (selectorMode.uppercase()) {
         "CSS" -> {
-            val selected = document.select(query)
-            if (selected.isEmpty() && query == "article") document.select("main, body").take(1) else selected
+            val selected = cleanDocument.select(query)
+            if (selected.isEmpty() && query == "article") listOfNotNull(findBestContentNode(cleanDocument))
+            else selected
         }
-        "XPATH" -> document.selectXpath(query)
+        "XPATH" -> cleanDocument.selectXpath(query)
         else -> throw IllegalArgumentException("Modo de selector no válido: $selectorMode")
     }
     require(nodes.isNotEmpty()) { "El selector $selectorMode «$query» no encontró contenido." }
@@ -30,12 +40,35 @@ internal fun extractChapterText(document: org.jsoup.nodes.Document, selector: St
         .trim()
 }
 
+/** Scores common article containers without executing page scripts or loading remote resources. */
+internal fun findBestContentNode(document: org.jsoup.nodes.Document): org.jsoup.nodes.Element? {
+    val candidates = document.select("article, main, [role=main], #content, .content, .chapter-content, .entry-content, .post-content")
+    val pool = if (candidates.isEmpty()) listOf(document.body()) else candidates.toList()
+    return pool.filterNotNull().map { node ->
+        val textLength = node.text().length
+        val paragraphText = node.select("p").sumOf { it.text().length }
+        val paragraphCount = node.select("p").size
+        val linkText = node.select("a").sumOf { it.text().length }
+        val headingBonus = if (node.select("h1,h2").isNotEmpty()) 180 else 0
+        val score = textLength + paragraphText * 0.7 + paragraphCount * 35 + headingBonus - linkText * 1.8
+        node to score
+    }.filter { it.first.text().length >= 120 }
+        .maxByOrNull { it.second }?.first
+}
+
+internal fun extractChapterTitle(document: org.jsoup.nodes.Document, titleSelector: String): String {
+    val selected = titleSelector.trim().takeIf(String::isNotBlank)
+        ?.let { runCatching { document.select(it).first()?.text()?.trim() }.getOrNull() }
+    return selected?.takeIf(String::isNotBlank) ?: document.title().ifBlank { "Capítulo" }
+}
+
 internal class WebBookImporter {
     suspend fun discoverChapterUrls(
         siteUrl: String,
         firstChapterUrl: String,
         maxChapters: Int = 100,
         onProgress: (String) -> Unit = {},
+        profile: WebSiteProfile? = null,
     ): List<String> = withContext(Dispatchers.IO) {
         val site = java.net.URI(siteUrl.trim())
         val first = java.net.URI(firstChapterUrl.trim())
@@ -57,8 +90,10 @@ internal class WebBookImporter {
                 .maxBodySize(5 * 1024 * 1024)
                 .followRedirects(false)
                 .get()
+            val preferred = profile?.nextChapterSelector?.takeIf(String::isNotBlank)
+                ?.let { runCatching { page.select(it).first() }.getOrNull() }
             val links = page.select("a[href]")
-            val next = links.firstOrNull { link ->
+            val next = preferred ?: links.firstOrNull { link ->
                 val rel = link.attr("rel").lowercase().split(Regex("\\s+"))
                 rel.contains("next") && !rel.contains("prev")
             } ?: links.firstOrNull { link ->
@@ -98,6 +133,7 @@ internal class WebBookImporter {
         destination: File,
         onProgress: (String) -> Unit,
         selectorMode: String = "CSS",
+        profile: WebSiteProfile? = null,
     ): File = withContext(Dispatchers.IO) {
         val urls = rawUrls.map(String::trim).filter(String::isNotEmpty).distinct()
         require(urls.isNotEmpty()) { "Introduce al menos una dirección web." }
@@ -117,15 +153,17 @@ internal class WebBookImporter {
                 .followRedirects(true)
                 .get()
 
-            val text = extractChapterText(document, selector, selectorMode)
+            val activeSelector = profile?.contentSelector?.takeIf(String::isNotBlank) ?: selector
+            val activeMode = profile?.selectorMode?.takeIf(String::isNotBlank) ?: selectorMode
+            val text = extractChapterText(document, activeSelector, activeMode, profile?.removeSelectors.orEmpty())
                 .replace(Regex("[\\t ]+"), " ")
                 .replace(Regex("\\n{3,}"), "\n\n")
                 .trim()
             require(text.isNotBlank()) { "El selector $selectorMode «$selector» no encontró contenido en $url" }
             if (text.isNotBlank()) {
-                chapters += WebChapter(document.title().ifBlank { "Capítulo ${index + 1}" }, url, text)
+                chapters += WebChapter(extractChapterTitle(document, profile?.titleSelector.orEmpty()).ifBlank { "Capítulo ${index + 1}" }, url, text)
             }
-            if (index < urls.lastIndex) delay(1200)
+            if (index < urls.lastIndex) delay(profile?.requestDelayMillis?.coerceIn(500L, 15_000L) ?: 1200L)
         }
 
         require(chapters.isNotEmpty()) { "No se encontró texto para crear el libro." }
