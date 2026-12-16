@@ -50,7 +50,8 @@ internal object EpubMarkupPreserver {
                 if (node !is TextNode || node.wholeText.isBlank()) return
                 val parent = node.parent() ?: return
                 if (parent.normalName() in setOf("script", "style", "noscript")) return
-                val block = generateSequence(parent) { it.parent() }
+                val block = generateSequence<Node>(parent) { it.parentNode() }
+                    .filterIsInstance<Element>()
                     .firstOrNull { it.normalName() in blockTags }
                     ?: return
                 groups.getOrPut(block) { mutableListOf() }.add(node)
