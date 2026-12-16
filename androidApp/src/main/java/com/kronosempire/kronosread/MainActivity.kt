@@ -7,6 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1020,10 +1024,34 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
 
 @Composable
 private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite: () -> Unit, onStatus: (String) -> Unit, onCollection: () -> Unit, onEditMetadata: () -> Unit, onRemove: () -> Unit) {
+    var coverBitmap by remember(book.id, book.localPath) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(book.id, book.localPath) {
+        if (book.localPath.substringAfterLast('.', "").equals("epub", true)) {
+            coverBitmap = withContext(Dispatchers.IO) {
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(book.id.toByteArray()).joinToString("") { "%02x".format(it) }
+                val coverFile = File(context.filesDir, "covers/$digest")
+                val source = File(book.localPath)
+                if (!coverFile.isFile) EpubTextExtractor.extractCover(source, coverFile)
+                if (coverFile.isFile) BitmapFactory.decodeFile(coverFile.absolutePath) else null
+            }
+        }
+    }
     var menuOpen by remember(book.id) { mutableStateOf(false) }
     var confirmDelete by remember(book.id) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+            if (coverBitmap != null) {
+                Image(bitmap = coverBitmap!!.asImageBitmap(), contentDescription = "Portada de ${book.title}",
+                    modifier = Modifier.width(76.dp).height(108.dp), contentScale = ContentScale.Crop)
+            } else {
+                Surface(modifier = Modifier.width(76.dp).height(108.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text(book.localPath.substringAfterLast('.', "LIBRO").uppercase().take(5), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 3)
             if (book.author.isNotBlank()) Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
@@ -1044,6 +1072,7 @@ private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite
                         DropdownMenuItem(text = { Text("Eliminar de biblioteca") }, onClick = { menuOpen = false; confirmDelete = true })
                     }
                 }
+            }
             }
         }
     }
