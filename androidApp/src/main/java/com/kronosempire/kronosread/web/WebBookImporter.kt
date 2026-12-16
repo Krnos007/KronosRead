@@ -109,6 +109,7 @@ internal class WebBookImporter {
                 candidateUrl in found
             ) break
             current = candidateUrl
+            delay(profile?.requestDelayMillis?.coerceIn(500L, 15_000L) ?: 1200L)
         }
         require(found.isNotEmpty()) { "No se pudo detectar el primer capítulo." }
         found.toList()
@@ -159,7 +160,7 @@ internal class WebBookImporter {
                 .replace(Regex("[\\t ]+"), " ")
                 .replace(Regex("\\n{3,}"), "\n\n")
                 .trim()
-            require(text.isNotBlank()) { "El selector $selectorMode «$selector» no encontró contenido en $url" }
+            require(text.isNotBlank()) { "El selector $activeMode «$activeSelector» no encontró contenido en $url" }
             if (text.isNotBlank()) {
                 chapters += WebChapter(extractChapterTitle(document, profile?.titleSelector.orEmpty()).ifBlank { "Capítulo ${index + 1}" }, url, text)
             }
