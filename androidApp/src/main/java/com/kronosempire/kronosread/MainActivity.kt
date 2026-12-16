@@ -47,6 +47,8 @@ import com.kronosempire.kronosread.processing.ContextualFilterEngine
 import com.kronosempire.kronosread.processing.ContextualFilterRule
 import com.kronosempire.kronosread.processing.ContextualFilterPreview
 import com.kronosempire.kronosread.processing.FilterAction
+import com.kronosempire.kronosread.processing.FilterRuleExchangeCodec
+import com.kronosempire.kronosread.processing.RuleExchangePreview
 import com.kronosempire.kronosread.processing.ContextualFilterRuleStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -206,6 +208,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var savedFilterRules by remember { mutableStateOf(emptyList<ContextualFilterRule>()) }
     var filterRuleName by remember { mutableStateOf("Nueva regla") }
     var filterRuleForCurrentBook by remember { mutableStateOf(false) }
+    var pendingRuleImport by remember { mutableStateOf<RuleExchangePreview?>(null) }
     var filterRuleError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(speechRange, isSpeaking, readerTextLayout) {
@@ -411,6 +414,46 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                 }
             }.onSuccess { count -> backupStatus = "Copia exportada correctamente: $count libro(s), progreso y marcadores." }
              .onFailure { backupError = it.message ?: "No se pudo crear la copia de seguridad."; backupStatus = null }
+        }
+    }
+    val exportRulesJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(FilterRuleExchangeCodec.encodeJson(savedFilterRules))
+                } ?: error("Android no permitió guardar el JSON.")
+            } }.onSuccess { processingStatus = "Reglas exportadas a JSON." }
+                .onFailure { filterRuleError = it.message ?: "No se pudo exportar JSON." }
+        }
+    }
+    val exportRulesCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(FilterRuleExchangeCodec.encodeCsv(savedFilterRules))
+                } ?: error("Android no permitió guardar el CSV.")
+            } }.onSuccess { processingStatus = "Reglas exportadas a CSV." }
+                .onFailure { filterRuleError = it.message ?: "No se pudo exportar CSV." }
+        }
+    }
+    val importRulesJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Android no permitió leer el JSON.")
+                FilterRuleExchangeCodec.decodeJson(raw, savedFilterRules)
+            } }.onSuccess { pendingRuleImport = it; filterRuleError = null }
+                .onFailure { filterRuleError = it.message ?: "No se pudo validar JSON." }
+        }
+    }
+    val importRulesCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Android no permitió leer el CSV.")
+                FilterRuleExchangeCodec.decodeCsv(raw, savedFilterRules)
+            } }.onSuccess { pendingRuleImport = it; filterRuleError = null }
+                .onFailure { filterRuleError = it.message ?: "No se pudo validar CSV." }
         }
     }
     val restoreBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -1279,6 +1322,30 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     }
                                     if (regexPreviewText != null) Text("Coincidencias: $regexMatches · Vista previa: " + regexPreviewText.orEmpty().take(450), style = MaterialTheme.typography.bodySmall)
                                     Divider()
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        TextButton(onClick = { exportRulesJsonLauncher.launch("kronos-reglas.json") }) { Text("Exportar JSON") }
+                                        TextButton(onClick = { exportRulesCsvLauncher.launch("kronos-reglas.csv") }) { Text("Exportar CSV") }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        TextButton(onClick = { importRulesJsonLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Importar JSON") }
+                                        TextButton(onClick = { importRulesCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) }) { Text("Importar CSV") }
+                                    }
+                                    pendingRuleImport?.let { preview ->
+                                        Text("Revisión de importación", style = MaterialTheme.typography.titleSmall)
+                                        Text("Nuevas: ${preview.accepted.size} · Duplicadas: ${preview.duplicates.size} · Inválidas: ${preview.invalid.size}", style = MaterialTheme.typography.bodySmall)
+                                        preview.duplicates.take(5).forEach { Text("Duplicada: $it", style = MaterialTheme.typography.bodySmall) }
+                                        preview.invalid.take(5).forEach { Text("Inválida: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(enabled = preview.accepted.isNotEmpty(), onClick = {
+                                                runCatching { preview.accepted.forEach(filterRuleStore::save) }.onSuccess {
+                                                    savedFilterRules = filterRuleStore.loadAll()
+                                                    pendingRuleImport = null
+                                                    processingStatus = "Importadas ${preview.accepted.size} regla(s). No se reemplazaron reglas existentes."
+                                                }.onFailure { filterRuleError = it.message ?: "No se pudieron importar las reglas." }
+                                            }) { Text("Importar nuevas") }
+                                            TextButton(onClick = { pendingRuleImport = null }) { Text("Cancelar") }
+                                        }
+                                    }
                                     Text("Reglas reutilizables", style = MaterialTheme.typography.titleSmall)
                                     OutlinedTextField(value = filterRuleName, onValueChange = { filterRuleName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre de la regla") })
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
