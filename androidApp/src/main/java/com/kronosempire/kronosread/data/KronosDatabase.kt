@@ -32,6 +32,22 @@ interface KronosReadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDocument(document: DocumentEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDocuments(documents: List<DocumentEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProgressItems(progress: List<ReadingProgressEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBookmarks(bookmarks: List<BookmarkEntity>)
+
+    @Transaction
+    suspend fun restoreBackup(documents: List<DocumentEntity>, progress: List<ReadingProgressEntity>, bookmarks: List<BookmarkEntity>) {
+        insertDocuments(documents)
+        insertProgressItems(progress)
+        insertBookmarks(bookmarks)
+    }
+
     @Update
     suspend fun updateDocument(document: DocumentEntity)
 

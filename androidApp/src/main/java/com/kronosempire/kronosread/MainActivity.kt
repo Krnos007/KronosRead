@@ -53,6 +53,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipFile
 
 class MainActivity : ComponentActivity() {
     private val incomingUri = mutableStateOf<Uri?>(null)
@@ -314,6 +315,128 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
              .onFailure { backupError = it.message ?: "No se pudo crear la copia de seguridad."; backupStatus = null }
         }
     }
+    val restoreBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            backupStatus = "Restaurando copia de seguridad…"
+            backupError = null
+            val installedFiles = mutableListOf<File>()
+            runCatching {
+                val restored = withContext(Dispatchers.IO) {
+                    val tempZip = File(context.cacheDir, "kronos-backup-${UUID.randomUUID()}.zip")
+                    val stageDir = File(context.cacheDir, "kronos-restore-${UUID.randomUUID()}")
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            tempZip.outputStream().buffered().use { output ->
+                                val buffer = ByteArray(8192)
+                                var total = 0L
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    total += read
+                                    require(total <= 1024L * 1024L * 1024L) { "La copia supera el límite de 1 GB." }
+                                    output.write(buffer, 0, read)
+                                }
+                            }
+                        } ?: error("Android no permitió leer el archivo de copia.")
+                        stageDir.mkdirs()
+                        ZipFile(tempZip).use { zip ->
+                            val manifestEntry = zip.getEntry("manifest.json") ?: error("La copia no contiene manifest.json.")
+                            require(manifestEntry.size in 1..(5L * 1024L * 1024L)) { "El manifiesto no es válido o es demasiado grande." }
+                            val manifestText = zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                            val manifest = JSONObject(manifestText)
+                            require(manifest.optString("format") == "KronosReadBackup" && manifest.optInt("version") == 1) {
+                                "El formato de copia no es compatible."
+                            }
+                            val docsJson = manifest.optJSONArray("documents") ?: error("La copia no contiene la lista de libros.")
+                            require(docsJson.length() in 1..1000) { "La copia no contiene libros o supera el límite de 1000 libros." }
+                            val documents = mutableListOf<DocumentEntity>()
+                            val validIds = mutableSetOf<String>()
+                            var totalExtracted = 0L
+                            val libraryDir = File(context.filesDir, "library").apply { mkdirs() }
+                            for (index in 0 until docsJson.length()) {
+                                val item = docsJson.getJSONObject(index)
+                                val id = item.getString("id")
+                                require(id.matches(Regex("[A-Za-z0-9_-]{1,100}")) && validIds.add(id)) { "La copia contiene un identificador de libro inválido o repetido." }
+                                val archivePath = item.getString("archivePath")
+                                require(archivePath.startsWith("books/") && !archivePath.contains("..") &&
+                                    !archivePath.contains('\\') && archivePath.count { it == '/' } == 1 &&
+                                    archivePath.substringAfter("books/").startsWith("${id}_")) {
+                                    "La copia contiene una ruta de archivo no permitida."
+                                }
+                                val entry = zip.getEntry(archivePath) ?: error("Falta un archivo de libro en la copia.")
+                                require(!entry.isDirectory && entry.size in 1..(512L * 1024L * 1024L)) { "Un libro supera el límite permitido o está vacío." }
+                                val originalName = archivePath.substringAfter("books/").substringAfter("${id}_")
+                                val safeName = originalName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+                                val extension = safeName.substringAfterLast('.', "").lowercase()
+                                require(extension in setOf("txt", "epub", "pdf", "docx")) { "La copia contiene un formato de libro no compatible." }
+                                val stagedFile = File(stageDir, "${id}.${extension}")
+                                zip.getInputStream(entry).use { input ->
+                                    stagedFile.outputStream().buffered().use { output ->
+                                        val buffer = ByteArray(8192)
+                                        while (true) {
+                                            val read = input.read(buffer)
+                                            if (read < 0) break
+                                            totalExtracted += read
+                                            require(totalExtracted <= 1024L * 1024L * 1024L) { "El contenido extraído supera 1 GB." }
+                                            output.write(buffer, 0, read)
+                                        }
+                                    }
+                                }
+                                val target = File(libraryDir, "${id}_restore_${UUID.randomUUID()}_${safeName}")
+                                if (!stagedFile.renameTo(target)) stagedFile.copyTo(target, overwrite = true)
+                                installedFiles.add(target)
+                                documents.add(DocumentEntity(
+                                    id = id,
+                                    title = item.optString("title").ifBlank { safeName },
+                                    localPath = target.absolutePath,
+                                    importedAt = item.optLong("importedAt", System.currentTimeMillis()),
+                                    isFavorite = item.optBoolean("isFavorite", false),
+                                    collectionName = item.optString("collectionName"),
+                                    readingStatus = item.optString("readingStatus", "Pendiente"),
+                                    lastOpenedAt = item.optLong("lastOpenedAt", 0L),
+                                    author = item.optString("author")
+                                ))
+                            }
+                            val progress = mutableListOf<ReadingProgressEntity>()
+                            val progressJson = manifest.optJSONArray("progress") ?: JSONArray()
+                            for (index in 0 until progressJson.length()) {
+                                val item = progressJson.getJSONObject(index)
+                                val id = item.optString("documentId")
+                                val position = item.optInt("position", -1)
+                                if (id in validIds && position >= 0) progress.add(ReadingProgressEntity(id, position, item.optLong("updatedAt", System.currentTimeMillis())))
+                            }
+                            val bookmarks = mutableListOf<BookmarkEntity>()
+                            val bookmarksJson = manifest.optJSONArray("bookmarks") ?: JSONArray()
+                            for (index in 0 until bookmarksJson.length()) {
+                                val item = bookmarksJson.getJSONObject(index)
+                                val id = item.optString("documentId")
+                                val position = item.optInt("position", -1)
+                                if (id in validIds && position >= 0) {
+                                    bookmarks.add(BookmarkEntity(
+                                        id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                                        documentId = id,
+                                        position = position,
+                                        label = item.optString("label"),
+                                        createdAt = item.optLong("createdAt", System.currentTimeMillis())
+                                    ))
+                                }
+                            }
+                            Triple(documents, progress, bookmarks)
+                        }
+                    } finally {
+                        tempZip.delete()
+                        stageDir.deleteRecursively()
+                    }
+                }
+                dao.restoreBackup(restored.first, restored.second, restored.third)
+                backupStatus = "Copia restaurada: ${restored.first.size} libro(s), progreso y marcadores."
+            }.onFailure {
+                installedFiles.forEach { file -> file.delete() }
+                backupStatus = null
+                backupError = it.message ?: "No se pudo restaurar la copia de seguridad."
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
@@ -469,6 +592,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
                     NavigationDrawerItem(label = { Text("Copia de seguridad") }, selected = false,
                         onClick = { scope.launch { drawerState.close() }; backupLauncher.launch("KronosRead-copia-" + System.currentTimeMillis() + ".zip") },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
+                    NavigationDrawerItem(label = { Text("Restaurar copia de seguridad") }, selected = false,
+                        onClick = { scope.launch { drawerState.close() }; restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
                     NavigationDrawerItem(label = { Text("Apariencia y lectura") }, selected = false,
                         onClick = { scope.launch { drawerState.close() }; themeMenuOpen = true },
