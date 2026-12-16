@@ -1,5 +1,9 @@
 # KronosRead
 
+## v0.32.0
+- Desplaza suavemente el lector para mantener visible el fragmento pronunciado por TTS.
+- El seguimiento se activa únicamente durante la narración y respeta la posición cuando el fragmento permanece dentro de la zona visible.
+
 ## v0.31.0
 - Resalta en el lector la palabra o fragmento que el motor TTS está pronunciando, cuando la voz instalada informa sus rangos de texto.
 - El resaltado se limpia al detener o completar la narración; no requiere conexión ni descarga recursos.
