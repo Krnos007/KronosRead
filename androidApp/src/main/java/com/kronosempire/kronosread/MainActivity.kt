@@ -1620,7 +1620,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 }
                                                 result.onSuccess { recognized ->
                                                     if (recognized.isBlank()) {
-                                                        contentLoadError = "No se reconoció texto. Prueba con mayor resolución o mejor contraste."
+                                                        pdfOcrProgress = "No se reconoció texto. Puedes volver a intentarlo con un escaneo de mayor contraste."
                                                     } else {
                                                         withContext(Dispatchers.IO) {
                                                             val cache = pdfOcrCacheFile(context, pdfFile)
@@ -1632,7 +1632,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                         pdfOcrProgress = "OCR completado y guardado para uso sin conexión."
                                                     }
                                                 }.onFailure { error ->
-                                                    contentLoadError = error.message ?: "No se pudo reconocer el texto del PDF."
+                                                    pdfOcrProgress = error.message ?: "No se pudo reconocer el texto del PDF."
                                                 }
                                                 pdfOcrInProgress = false
                                             }
