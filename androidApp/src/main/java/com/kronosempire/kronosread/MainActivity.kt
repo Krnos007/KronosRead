@@ -160,8 +160,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var speechReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
     var speechPosition by remember { mutableIntStateOf(0) }
-    var speechRate by remember { mutableFloatStateOf(1.0f) }
-    var speechPitch by remember { mutableFloatStateOf(1.0f) }
+    var speechRate by remember { mutableFloatStateOf(preferences.getFloat("speechRate", 1.0f).coerceIn(0.5f, 2.0f)) }
+    var speechPitch by remember { mutableFloatStateOf(preferences.getFloat("speechPitch", 1.0f).coerceIn(0.7f, 1.5f)) }
     var sleepTimerActive by remember { mutableStateOf(false) }
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var sleepTimerJob by remember { mutableStateOf<Job?>(null) }
@@ -199,6 +199,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     LaunchedEffect(speechRate, speechPitch) {
         speechController.setRate(speechRate)
         speechController.setPitch(speechPitch)
+        preferences.edit()
+            .putFloat("speechRate", speechRate)
+            .putFloat("speechPitch", speechPitch)
+            .apply()
     }
     LaunchedEffect(selected?.id) {
         translatedContent = null
