@@ -17,6 +17,82 @@ data class EpubChapter(val title: String, val text: String)
 object EpubTextExtractor {
     fun extract(file: File): String = extractChapters(file).joinToString("\n\n") { it.text }
 
+
+    /**
+     * Extracts the EPUB 2/3 cover image into app-private storage.
+     * Returns null when the publication has no declared cover.
+     */
+    fun extractCover(file: File, outputFile: File): File? {
+        if (!file.isFile || file.length() <= 0L) return null
+        return runCatching {
+            ZipFile(file).use { zip ->
+                val container = zip.getEntry("META-INF/container.xml") ?: return@use null
+                val containerXml = zip.getInputStream(container).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val packagePath = parsePackagePath(containerXml) ?: return@use null
+                val packageEntry = zip.getEntry(packagePath) ?: return@use null
+                val packageXml = zip.getInputStream(packageEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val manifest = linkedMapOf<String, Pair<String, String>>()
+                var legacyCoverId: String? = null
+                val parser = Xml.newPullParser()
+                parser.setInput(StringReader(packageXml))
+                while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                    if (parser.eventType == XmlPullParser.START_TAG) {
+                        when (parser.name) {
+                            "item" -> {
+                                val id = parser.getAttributeValue(null, "id")
+                                val href = parser.getAttributeValue(null, "href")
+                                val media = parser.getAttributeValue(null, "media-type").orEmpty()
+                                val properties = parser.getAttributeValue(null, "properties").orEmpty()
+                                if (!id.isNullOrBlank() && !href.isNullOrBlank()) {
+                                    manifest[id] = href to media
+                                    if (properties.split(Regex("\\s+")).contains("cover-image")) legacyCoverId = id
+                                }
+                            }
+                            "meta" -> if (parser.getAttributeValue(null, "name") == "cover") {
+                                legacyCoverId = parser.getAttributeValue(null, "content")
+                            }
+                        }
+                    }
+                    parser.next()
+                }
+                val coverId = legacyCoverId ?: return@use null
+                val (href, mediaType) = manifest[coverId] ?: return@use null
+                if (!mediaType.startsWith("image/")) return@use null
+                val basePath = packagePath.substringBeforeLast('/', "")
+                val entryPath = resolveZipPath(basePath, href)
+                val entry = zip.getEntry(entryPath) ?: return@use null
+                if (entry.isDirectory || entry.size <= 0L || entry.size > 10L * 1024L * 1024L) return@use null
+                val extension = when (mediaType.lowercase()) {
+                    "image/jpeg", "image/jpg" -> ".jpg"
+                    "image/png" -> ".png"
+                    "image/webp" -> ".webp"
+                    "image/gif" -> ".gif"
+                    else -> return@use null
+                }
+                outputFile.parentFile?.mkdirs()
+                val temporary = File(outputFile.parentFile, outputFile.name + ".tmp")
+                zip.getInputStream(entry).use { input ->
+                    temporary.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            require(total <= 10L * 1024L * 1024L) { "La portada supera el límite permitido." }
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                if (!temporary.renameTo(outputFile)) {
+                    temporary.copyTo(outputFile, overwrite = true)
+                    temporary.delete()
+                }
+                outputFile.takeIf { it.isFile && it.length() in 1..(10L * 1024L * 1024L) }
+            }
+        }.getOrNull()
+    }
+
     fun extractChapters(file: File): List<EpubChapter> {
         ZipFile(file).use { zip ->
             val spinePaths = runCatching { readSpinePaths(zip) }.getOrDefault(emptyList())
