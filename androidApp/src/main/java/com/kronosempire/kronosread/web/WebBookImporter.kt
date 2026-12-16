@@ -38,7 +38,7 @@ internal class WebBookImporter {
                 .userAgent("KronosRead/0.8.0 (Android reader)")
                 .timeout(20_000)
                 .maxBodySize(5 * 1024 * 1024)
-                .followRedirects(true)
+                .followRedirects(false)
                 .get()
             val links = page.select("a[href]")
             val next = links.firstOrNull { link ->
