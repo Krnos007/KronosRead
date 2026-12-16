@@ -1,5 +1,12 @@
 # KronosRead
 
+## v0.28.0
+- Extrae portadas EPUB 2/3 declaradas en OPF y las guarda en almacenamiento privado de la aplicación.
+- Muestra miniaturas de portada en tarjetas de la biblioteca con marcador alternativo cuando el EPUB no declara portada.
+- Limita la extracción de imágenes a 10 MB y decodifica miniaturas a resolución acotada para reducir consumo de memoria.
+
+# KronosRead
+
 ## v0.27.0
 - Añade menú lateral para biblioteca, importación web, copia de seguridad, apariencia y acerca de.
 - Añade acceso directo para continuar leyendo el libro abierto más recientemente.
