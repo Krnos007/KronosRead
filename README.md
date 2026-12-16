@@ -1,5 +1,10 @@
 # KronosRead
 
+## v0.48.0
+- Añade el modelo nativo de perfiles de extracción por dominio, con selectores de contenido, título, capítulos, limpieza y siguiente capítulo.
+- Valida los perfiles y selecciona la regla de dominio más específica, incluyendo subdominios.
+- Incorpora pruebas para coincidencia de dominio, protección frente a dominios parecidos y validación de reglas.
+
 ## v0.47.0
 - Permite elegir extracción de contenido web mediante selectores CSS o XPath.
 - Guarda la modalidad elegida y conserva peticiones secuenciales con 1,2 segundos entre páginas.
