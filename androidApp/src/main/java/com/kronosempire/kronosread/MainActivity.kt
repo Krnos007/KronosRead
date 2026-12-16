@@ -137,7 +137,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var importError by remember { mutableStateOf<String?>(null) }
     var showWebImport by remember { mutableStateOf(false) }
     var webBookTitle by remember { mutableStateOf("") }
-    var webUrls by remember { mutableStateOf("") }
+    var webSiteUrl by remember { mutableStateOf("") }
+    var webFirstChapterUrl by remember { mutableStateOf("") }
+    var detectedWebUrls by remember { mutableStateOf(emptyList<String>()) }
     var webCssSelector by remember { mutableStateOf("article") }
     var isDownloadingWeb by remember { mutableStateOf(false) }
     var webImportStatus by remember { mutableStateOf<String?>(null) }
@@ -475,23 +477,45 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Crear EPUB desde páginas web", style = MaterialTheme.typography.titleSmall)
                                     OutlinedTextField(value = webBookTitle, onValueChange = { webBookTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Título del libro") })
-                                    OutlinedTextField(value = webUrls, onValueChange = { webUrls = it }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, label = { Text("URLs de capítulos (una por línea)") })
-                                    OutlinedTextField(value = webCssSelector, onValueChange = { webCssSelector = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Selector CSS del contenido") })
-                                    Text("Admite hasta 50 URLs por lote. Espera entre peticiones para reducir la carga del sitio.", style = MaterialTheme.typography.bodySmall)
-                                    Button(enabled = webUrls.isNotBlank() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
+                                    OutlinedTextField(value = webSiteUrl, onValueChange = { webSiteUrl = it; detectedWebUrls = emptyList() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL principal del sitio") })
+                                    OutlinedTextField(value = webFirstChapterUrl, onValueChange = { webFirstChapterUrl = it; detectedWebUrls = emptyList() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL del primer capítulo") })
+                                    OutlinedTextField(value = webCssSelector, onValueChange = { webCssSelector = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Selector del texto (opcional)") })
+                                    Text("KronosRead seguirá los enlaces de capítulo siguiente del mismo sitio, con un máximo de 100 capítulos.", style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(enabled = webSiteUrl.isNotBlank() && webFirstChapterUrl.isNotBlank() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
                                         scope.launch {
                                             isDownloadingWeb = true
                                             webImportError = null
-                                            webImportStatus = "Preparando descarga…"
+                                            webImportStatus = "Detectando capítulos…"
+                                            detectedWebUrls = emptyList()
+                                            try {
+                                                detectedWebUrls = WebBookImporter().discoverChapterUrls(webSiteUrl, webFirstChapterUrl) { message -> scope.launch { webImportStatus = message } }
+                                                webImportStatus = "Se detectaron ${detectedWebUrls.size} capítulos. Revisa la vista previa."
+                                            } catch (error: Throwable) {
+                                                webImportError = error.message ?: "No se pudieron detectar capítulos."
+                                            } finally {
+                                                isDownloadingWeb = false
+                                            }
+                                        }
+                                    }) { Text("Detectar capítulos") }
+                                    if (detectedWebUrls.isNotEmpty()) {
+                                        Text("Vista previa · ${detectedWebUrls.size} capítulos", style = MaterialTheme.typography.labelLarge)
+                                        Text(detectedWebUrls.take(5).joinToString("\\n"), style = MaterialTheme.typography.bodySmall, maxLines = 5)
+                                        if (detectedWebUrls.size > 5) Text("… y ${detectedWebUrls.size - 5} más", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Button(enabled = detectedWebUrls.isNotEmpty() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
+                                        scope.launch {
+                                            isDownloadingWeb = true
+                                            webImportError = null
+                                            webImportStatus = "Descargando capítulos…"
                                             try {
                                                 val target = File(context.filesDir, "library/web-${UUID.randomUUID()}.epub")
-                                                val saved = WebBookImporter().downloadAsEpub(webBookTitle, webUrls.lines(), webCssSelector, target) { message ->
+                                                val saved = WebBookImporter().downloadAsEpub(webBookTitle, detectedWebUrls, webCssSelector, target) { message ->
                                                     scope.launch { webImportStatus = message }
                                                 }
                                                 val title = webBookTitle.ifBlank { "Libro web" }
                                                 dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), title, saved.absolutePath, System.currentTimeMillis()))
                                                 webImportStatus = "EPUB creado y añadido a tu biblioteca."
-                                                webUrls = ""
+                                                detectedWebUrls = emptyList()
                                             } catch (error: Throwable) {
                                                 webImportError = error.message ?: "No se pudo importar el contenido web."
                                             } finally {
