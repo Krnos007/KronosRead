@@ -1,5 +1,10 @@
 # KronosRead
 
+## v0.50.0
+- Añade administrador de capítulos para el importador web: selección individual, todos, ninguno e invertir selección.
+- Genera el EPUB solo con los capítulos seleccionados y conserva el orden de lectura detectado.
+- Añade pruebas para orden estable y selección vacía.
+
 ## v0.49.0
 - Guarda perfiles de extracción por dominio de forma local en el dispositivo y los aplica automáticamente al reconocer el sitio.
 - Permite definir selectores de contenido, título y elementos que deben eliminarse antes de extraer el texto.
