@@ -207,7 +207,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var filterPreview by remember { mutableStateOf<ContextualFilterPreview?>(null) }
     var savedFilterRules by remember { mutableStateOf(emptyList<ContextualFilterRule>()) }
     var filterRuleName by remember { mutableStateOf("Nueva regla") }
-    var filterRuleForCurrentBook by remember { mutableStateOf(false) }
+    var editingFilterRuleId by remember { mutableStateOf<String?>(null) }
+    var filterRuleScopeBookId by remember { mutableStateOf<String?>(null) }
+    var filterRuleIgnoreCase by remember { mutableStateOf(true) }
     var pendingRuleImport by remember { mutableStateOf<RuleExchangePreview?>(null) }
     var filterRuleError by remember { mutableStateOf<String?>(null) }
 
@@ -1349,26 +1351,40 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     Text("Reglas reutilizables", style = MaterialTheme.typography.titleSmall)
                                     OutlinedTextField(value = filterRuleName, onValueChange = { filterRuleName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre de la regla") })
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Checkbox(checked = filterRuleForCurrentBook, onCheckedChange = { filterRuleForCurrentBook = it })
-                                        Text(if (filterRuleForCurrentBook) "Solo este libro" else "Global (todos los libros)")
+                                        Checkbox(checked = filterRuleScopeBookId != null, onCheckedChange = { filterRuleScopeBookId = if (it) selected?.id else null })
+                                        Text(if (filterRuleScopeBookId != null) "Solo este libro" else "Global (todos los libros)")
                                     }
-                                    Button(enabled = filterRuleName.isNotBlank() && filterPattern.isNotBlank() && (!filterRuleForCurrentBook || selected != null), onClick = {
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = filterRuleIgnoreCase, onCheckedChange = { filterRuleIgnoreCase = it })
+                                        Text("Ignorar mayúsculas/minúsculas")
+                                    }
+                                    Button(enabled = filterRuleName.isNotBlank() && filterPattern.isNotBlank() && (filterRuleScopeBookId == null || filterRuleScopeBookId == selected?.id || editingFilterRuleId != null), onClick = {
                                         val rule = ContextualFilterRule(
-                                            id = UUID.randomUUID().toString().replace("-", ""),
+                                            id = editingFilterRuleId ?: UUID.randomUUID().toString().replace("-", ""),
                                             name = filterRuleName.trim(),
                                             category = filterCategory,
                                             pattern = filterPattern,
                                             action = filterAction,
                                             replacement = filterReplacement,
-                                            scopeBookId = if (filterRuleForCurrentBook) selected?.id else null
+                                            ignoreCase = filterRuleIgnoreCase,
+                                            scopeBookId = filterRuleScopeBookId
                                         )
                                         runCatching { filterRuleStore.save(rule) }.onSuccess {
                                             savedFilterRules = filterRuleStore.loadAll()
+                                            editingFilterRuleId = null
                                             filterRuleError = null
                                             processingStatus = "Regla guardada."
                                         }.onFailure { filterRuleError = it.message ?: "No se pudo guardar la regla." }
-                                    }) { Text("Guardar regla") }
-                                    if (filterRuleForCurrentBook && selected == null) Text("Abre un libro para guardar una regla específica.", style = MaterialTheme.typography.bodySmall)
+                                    }) { Text(if (editingFilterRuleId == null) "Guardar regla" else "Actualizar regla") }
+                                    if (editingFilterRuleId != null) {
+                                        TextButton(onClick = {
+                                            editingFilterRuleId = null
+                                            filterRuleName = "Nueva regla"
+                                            filterRuleScopeBookId = null
+                                            filterRuleIgnoreCase = true
+                                        }) { Text("Cancelar edición") }
+                                    }
+                                    if (filterRuleScopeBookId != null && selected?.id != filterRuleScopeBookId) Text("Abre el libro asociado para cambiar el ámbito de esta regla.", style = MaterialTheme.typography.bodySmall)
                                     filterRuleError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                     savedFilterRules.forEach { rule ->
                                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1381,8 +1397,21 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 Text((if (rule.scopeBookId == null) "Global" else "Solo un libro") + " · " + rule.category, style = MaterialTheme.typography.bodySmall)
                                             }
                                             TextButton(onClick = {
+                                                editingFilterRuleId = rule.id
+                                                filterRuleName = rule.name
+                                                filterCategory = rule.category
+                                                filterPattern = rule.pattern
+                                                filterAction = rule.action
+                                                filterReplacement = rule.replacement
+                                                filterRuleScopeBookId = rule.scopeBookId
+                                                filterRuleIgnoreCase = rule.ignoreCase
+                                                filterPreview = null
+                                                filterRuleError = null
+                                            }) { Text("Editar") }
+                                            TextButton(onClick = {
                                                 filterRuleStore.delete(rule.id)
                                                 savedFilterRules = filterRuleStore.loadAll()
+                                                if (editingFilterRuleId == rule.id) editingFilterRuleId = null
                                             }) { Text("Eliminar") }
                                         }
                                     }
