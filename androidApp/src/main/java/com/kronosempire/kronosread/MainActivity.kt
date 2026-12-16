@@ -223,14 +223,20 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                 val start = content.indexOf(fragment.marker, cursor)
                 if (start >= cursor) {
                     append(content.substring(cursor, start))
-                    pushStringAnnotation("kronos-fold", fragment.id)
-                    if (fragment.id in expandedFoldIds) {
+                    if (fragment.dimmed) {
+                        pushStyle(SpanStyle(color = Color(0xFF888888)))
                         append(fragment.originalText)
-                        append("〔ocultar〕")
+                        pop()
                     } else {
-                        append("〔" + fragment.category + " · mostrar〕")
+                        pushStringAnnotation("kronos-fold", fragment.id)
+                        if (fragment.id in expandedFoldIds) {
+                            append(fragment.originalText)
+                            append("〔ocultar〕")
+                        } else {
+                            append("〔" + fragment.category + " · mostrar〕")
+                        }
+                        pop()
                     }
-                    pop()
                     cursor = start + fragment.marker.length
                 }
             }
@@ -1481,6 +1487,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         FilterChip(selected = filterAction == FilterAction.FOLD, onClick = { filterAction = FilterAction.FOLD; filterPreview = null }, label = { Text("Plegar / desplegar") })
+                                        FilterChip(selected = filterAction == FilterAction.DIM, onClick = { filterAction = FilterAction.DIM; filterPreview = null }, label = { Text("Atenuar") })
                                         FilterChip(selected = filterAction == FilterAction.REMOVE, onClick = { filterAction = FilterAction.REMOVE; filterPreview = null }, label = { Text("Eliminar") })
                                         FilterChip(selected = filterAction == FilterAction.REPLACE, onClick = { filterAction = FilterAction.REPLACE; filterPreview = null }, label = { Text("Sustituir") })
                                     }
