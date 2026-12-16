@@ -993,7 +993,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                                 label = { Text("Origen (en)") },
-                                enabled = !isTranslating
+                                enabled = !isTranslating && !exportingTranslatedEpub
                             )
                             OutlinedTextField(
                                 value = targetLanguage,
@@ -1025,7 +1025,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         isTranslating = false
                                     }
                                 },
-                                enabled = content.isNotBlank() && !isTranslating
+                                enabled = content.isNotBlank() && !isTranslating && !exportingTranslatedEpub
                             ) { Text(if (epubChapters.isNotEmpty()) "Traducir capítulo" else "Traducir libro") }
                             if (isTranslating) {
                                 CircularProgressIndicator(Modifier.size(20.dp).padding(start = 6.dp))
@@ -1072,6 +1072,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         translatedEpubError = null
                                         translatedEpubStatus = "Preparando traducción de ${epubChapters.size} capítulos…"
                                         runCatching {
+                                            require(epubChapters.sumOf { it.text.length.toLong() } <= 10_000_000L) {
+                                                "El libro supera el límite de texto de 10 millones de caracteres para la exportación segura."
+                                            }
                                             val provider = CachedTranslationProvider(context)
                                             val translated = linkedMapOf<String, String>()
                                             epubChapters.forEachIndexed { index, chapter ->
