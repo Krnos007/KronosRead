@@ -102,7 +102,7 @@ internal class WebBookImporter {
         val urls = rawUrls.map(String::trim).filter(String::isNotEmpty).distinct()
         require(urls.isNotEmpty()) { "Introduce al menos una dirección web." }
         require(urls.size <= 100) { "El lote admite un máximo de 100 capítulos por descarga." }
-        val selector = cssSelector.trim().ifBlank { "article" }
+        val selector = cssSelector.trim().ifBlank { if (selectorMode.equals("XPath", true)) "//article" else "article" }
         val chapters = mutableListOf<WebChapter>()
 
         urls.forEachIndexed { index, url ->
@@ -118,10 +118,10 @@ internal class WebBookImporter {
                 .get()
 
             val text = extractChapterText(document, selector, selectorMode)
-            require(text.isNotBlank()) { "El selector $selectorMode «$selector» no encontró contenido en $url" }
                 .replace(Regex("[\\t ]+"), " ")
                 .replace(Regex("\\n{3,}"), "\n\n")
                 .trim()
+            require(text.isNotBlank()) { "El selector $selectorMode «$selector» no encontró contenido en $url" }
             if (text.isNotBlank()) {
                 chapters += WebChapter(document.title().ifBlank { "Capítulo ${index + 1}" }, url, text)
             }
