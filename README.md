@@ -1,5 +1,10 @@
 # KronosRead
 
+## v0.47.0
+- Permite elegir extracción de contenido web mediante selectores CSS o XPath.
+- Guarda la modalidad elegida y conserva peticiones secuenciales con 1,2 segundos entre páginas.
+- XPath se aplica a HTML estático con Jsoup; no ejecuta JavaScript ni elude autenticación o controles de acceso.
+
 ## v0.46.0
 - Añade OCR local para PDF escaneados con el modelo latino integrado de ML Kit.
 - El usuario inicia el reconocimiento manualmente; no se ejecuta automáticamente al abrir el PDF.
@@ -146,7 +151,7 @@ KronosRead es un lector Android gratuito y offline-first.
 - Lectura en voz alta mediante el motor Android TextToSpeech instalado en el dispositivo.
 - Controles de leer, pausar, continuar desde la posición aproximada, detener, velocidad y tono.
 - Texto dividido en fragmentos para procesar libros largos sin superar límites habituales por solicitud.
-- Importador web por lotes: hasta 50 URLs de capítulos, selector CSS configurable, peticiones secuenciales con espera de 1,2 segundos y límites de tamaño/tiempo por página.
+- Importador web por lotes: hasta 50 URLs de capítulos, selector CSS o XPath configurable, peticiones secuenciales con espera de 1,2 segundos y límites de tamaño/tiempo por página.
 - Exportación del contenido extraído a un EPUB 3 con índice de capítulos, añadido automáticamente a la biblioteca local.
 - Limpieza básica de ruido web, restos HTML, líneas promocionales comunes y espacios repetidos.
 - Sustitución global mediante expresiones regulares, con opción de ignorar mayúsculas/minúsculas y vista previa del número de coincidencias.
@@ -200,13 +205,13 @@ KronosRead es un lector Android gratuito y offline-first.
 
 - EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
 - Visor PDF offline con `PdfRenderer`: renderizado de páginas y navegación anterior/siguiente. No incluye OCR, selección de texto ni anotación PDF.
-- DOC binario antiguo, selectores XPath, reanudación persistente de lotes, reglas VIP/bloqueados configurables y filtros contextuales aún no están incluidos.
+- DOC binario antiguo, reanudación persistente de lotes y reglas VIP/bloqueados configurables aún no están incluidos.
 - La limpieza v0.7 es un conjunto básico de reglas; no ofrece todavía un pipeline configurable por etapas, categorías contextuales ni reglas persistentes por libro.
 - La traducción opera sobre texto extraído TXT/EPUB; no traduce páginas PDF. La primera descarga del modelo requiere conexión y disponibilidad de Google Play services. No incluye detección automática ni traducción bilingüe sincronizada.
 - La voz usa los motores y paquetes de voz disponibles en Android. No se incluye un modelo neuronal propio ni se garantiza que el paquete de voz instalado funcione completamente offline; hay que comprobar los datos de voz en Ajustes de texto a voz del dispositivo.
 - Pausa/reanudación depende de los eventos de posición que reporte el motor TTS y puede reanudar desde una posición aproximada.
 - La voz lee el texto extraído TXT/EPUB. Las páginas PDF renderizadas como imagen no se leen mediante OCR.
-- El importador web requiere conexión, usa HTTPS y necesita acceso permitido por el sitio. Extrae contenido HTML estático con CSS; no ejecuta JavaScript, no inicia sesión ni sortea paywalls, CAPTCHA o controles de acceso. Los sitios pueden bloquear peticiones automatizadas.
+- El importador web requiere conexión, usa HTTPS y necesita acceso permitido por el sitio. Extrae contenido HTML estático con CSS o XPath; no ejecuta JavaScript, no inicia sesión ni sortea paywalls, CAPTCHA o controles de acceso. Los sitios pueden bloquear peticiones automatizadas.
 - La búsqueda informa del número de coincidencias; todavía no ofrece resaltado ni navegación entre resultados.
 - No se ha realizado una prueba física de instalación en un teléfono; la verificación de esta versión depende de GitHub Actions.
 
