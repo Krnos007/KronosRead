@@ -52,6 +52,19 @@ class ContextualFilterEngineTest {
     }
 
     @Test
+    fun dimActionKeepsMatchedTextAndMarksItForMutedRendering() {
+        val preview = ContextualFilterEngine.preview(
+            "Keep this note visible but muted.",
+            listOf(ContextualFilterRule("note", "Atenuar nota", "Nota", "note", FilterAction.DIM))
+        )
+        val fragment = preview.foldedFragments.single()
+        assertEquals("Keep this " + fragment.marker + " visible but muted.", preview.filteredText)
+        assertEquals("note", fragment.originalText)
+        assertTrue(fragment.dimmed)
+        assertEquals("Keep this note visible but muted.", preview.originalText)
+    }
+
+    @Test
     fun disabledRulesDoNotChangeText() {
         val preview = ContextualFilterEngine.preview(
             "Keep this promotion line",
