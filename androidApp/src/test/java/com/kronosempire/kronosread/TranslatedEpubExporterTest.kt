@@ -36,7 +36,7 @@ class TranslatedEpubExporterTest {
                 val body = document.body()
 
                 assertTrue(body.text().contains("Hola"))
-                assertTrue(body.select("a[href=next.xhtml#section-2]").isNotEmpty())
+                assertEquals("next.xhtml#section-2", body.selectFirst("a")?.attr("href"))
                 assertTrue(body.select("img[src=images/illustration.jpg]").isNotEmpty())
                 assertTrue(body.select("strong").isNotEmpty())
                 assertTrue(body.select("em").isNotEmpty())
