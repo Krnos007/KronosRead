@@ -2,7 +2,7 @@ package com.kronosempire.kronosread.processing
 
 import android.content.SharedPreferences
 
-internal class ContextualFilterRuleStore(
+class ContextualFilterRuleStore(
     private val preferences: SharedPreferences,
 ) {
     private val prefix = "contextualFilterRule."
