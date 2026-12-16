@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.45.0
+- Añade la acción contextual Atenuar para conservar texto coincidente con estilo visual discreto.
+- El texto atenuado se conserva completo para lectura TTS.
+- Los filtros siguen siendo reversibles y no modifican los archivos importados.
+
+
 ## v0.44.0
 - Los filtros de acción Plegar conservan cada coincidencia como fragmento reversible e independiente.
 - El lector muestra controles para desplegar u ocultar cada fragmento sin modificar el archivo original.
