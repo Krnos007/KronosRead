@@ -161,6 +161,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var showBilingualTranslation by remember { mutableStateOf(false) }
     var translationError by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
+    var translationGeneration by remember { mutableIntStateOf(0) }
     var speechReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
     var speechPosition by remember { mutableIntStateOf(0) }
@@ -229,6 +230,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             .apply()
     }
     LaunchedEffect(selected?.id) {
+        translationGeneration++
         translatedContent = null
         translationError = null
         selectedChapterIndex = 0
@@ -867,6 +869,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 onClick = {
                                                     chapterMenuOpen = false
                                                     selectedChapterIndex = index
+                                                    translationGeneration++
                                                     translatedContent = null
                                                     translationError = null
                                                     showBilingualTranslation = false
@@ -963,6 +966,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             Button(
                                 onClick = {
                                     scope.launch {
+                                        translationGeneration++
+                                        val requestGeneration = translationGeneration
                                         isTranslating = true
                                         translationError = null
                                         translatedContent = null
@@ -970,8 +975,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         val textToTranslate = chapter?.text?.takeIf { it.isNotBlank() } ?: content
                                         runCatching {
                                             CachedTranslationProvider(context).translate(textToTranslate, sourceLanguage, targetLanguage)
-                                        }.onSuccess { translatedContent = it }
-                                            .onFailure { translationError = it.message ?: "No se pudo traducir el texto." }
+                                        }.onSuccess {
+                                            if (requestGeneration == translationGeneration) translatedContent = it
+                                        }.onFailure {
+                                            if (requestGeneration == translationGeneration) translationError = it.message ?: "No se pudo traducir el texto."
+                                        }
                                         isTranslating = false
                                     }
                                 },
