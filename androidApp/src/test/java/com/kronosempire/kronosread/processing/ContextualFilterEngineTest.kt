@@ -40,6 +40,18 @@ class ContextualFilterEngineTest {
     }
 
     @Test
+    fun multipleFoldMatchesReceiveIndependentStableMarkers() {
+        val preview = ContextualFilterEngine.preview(
+            "spoiler one and spoiler two",
+            listOf(ContextualFilterRule("spoiler", "Ocultar", "Spoiler", "spoiler", FilterAction.FOLD))
+        )
+        assertEquals(2, preview.foldedFragments.size)
+        assertEquals(listOf("spoiler", "spoiler"), preview.foldedFragments.map { it.originalText })
+        assertTrue(preview.foldedFragments[0].marker != preview.foldedFragments[1].marker)
+        assertEquals(2, preview.totalMatches)
+    }
+
+    @Test
     fun disabledRulesDoNotChangeText() {
         val preview = ContextualFilterEngine.preview(
             "Keep this promotion line",
