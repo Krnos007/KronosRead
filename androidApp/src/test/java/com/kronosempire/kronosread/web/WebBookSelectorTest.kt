@@ -62,6 +62,18 @@ class WebBookSelectorTest {
     }
 
     @Test
+    fun selectedChaptersKeepTheirOriginalReadingOrder() {
+        val discovered = listOf("chapter-1", "chapter-2", "chapter-3", "chapter-4")
+        val selected = setOf("chapter-4", "chapter-2")
+        assertEquals(listOf("chapter-2", "chapter-4"), orderedSelectedChapterUrls(discovered, selected))
+    }
+
+    @Test
+    fun emptyChapterSelectionProducesNoDownloads() {
+        assertEquals(emptyList<String>(), orderedSelectedChapterUrls(listOf("one", "two"), emptySet()))
+    }
+
+    @Test
     fun extractsChapterTitleWithConfiguredCssSelector() {
         val page = Jsoup.parse("<html><head><title>Nombre genérico</title></head><body><h2 class='chapter-title'>Capítulo especial</h2></body></html>")
         assertEquals("Capítulo especial", extractChapterTitle(page, ".chapter-title"))
