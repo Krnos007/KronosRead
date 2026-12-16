@@ -187,6 +187,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var webFirstChapterUrl by remember { mutableStateOf("") }
     var detectedWebUrls by remember { mutableStateOf(emptyList<String>()) }
     var webCssSelector by remember { mutableStateOf("article") }
+    var webSelectorMode by remember { mutableStateOf(preferences.getString("webSelectorMode", "CSS") ?: "CSS") }
     var isDownloadingWeb by remember { mutableStateOf(false) }
     var webImportStatus by remember { mutableStateOf<String?>(null) }
     var webImportError by remember { mutableStateOf<String?>(null) }
@@ -878,7 +879,12 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     OutlinedTextField(value = webBookTitle, onValueChange = { webBookTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Título del libro") })
                                     OutlinedTextField(value = webSiteUrl, onValueChange = { webSiteUrl = it; detectedWebUrls = emptyList() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL principal del sitio") })
                                     OutlinedTextField(value = webFirstChapterUrl, onValueChange = { webFirstChapterUrl = it; detectedWebUrls = emptyList() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL del primer capítulo") })
-                                    OutlinedTextField(value = webCssSelector, onValueChange = { webCssSelector = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Selector del texto (opcional)") })
+                                    OutlinedTextField(value = webCssSelector, onValueChange = { webCssSelector = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (webSelectorMode == "CSS") "Selector CSS del texto" else "Expresión XPath del texto") })
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(selected = webSelectorMode == "CSS", onClick = { webSelectorMode = "CSS"; preferences.edit().putString("webSelectorMode", "CSS").apply() }, label = { Text("CSS") })
+                                        FilterChip(selected = webSelectorMode == "XPath", onClick = { webSelectorMode = "XPath"; preferences.edit().putString("webSelectorMode", "XPath").apply() }, label = { Text("XPath") })
+                                    }
+                                    Text(if (webSelectorMode == "CSS") "Ejemplos: article, main .chapter, #content." else "Ejemplos: //article, //*[@class='chapter'], //main[@id='content'].", style = MaterialTheme.typography.bodySmall)
                                     Text("KronosRead seguirá los enlaces de capítulo siguiente del mismo sitio, con un máximo de 100 capítulos.", style = MaterialTheme.typography.bodySmall)
                                     OutlinedButton(enabled = webSiteUrl.isNotBlank() && webFirstChapterUrl.isNotBlank() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
                                         scope.launch {
@@ -908,9 +914,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                             webImportStatus = "Descargando capítulos…"
                                             try {
                                                 val target = File(context.filesDir, "library/web-${UUID.randomUUID()}.epub")
-                                                val saved = WebBookImporter().downloadAsEpub(webBookTitle, detectedWebUrls, webCssSelector, target) { message ->
+                                                val saved = WebBookImporter().downloadAsEpub(webBookTitle, detectedWebUrls, webCssSelector, target, onProgress = { message ->
                                                     scope.launch { webImportStatus = message }
-                                                }
+                                                }, selectorMode = webSelectorMode)
                                                 val title = webBookTitle.ifBlank { "Libro web" }
                                                 dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), title, saved.absolutePath, System.currentTimeMillis()))
                                                 webImportStatus = "EPUB creado y añadido a tu biblioteca."
