@@ -15,6 +15,7 @@ internal data class ContextualFilterRule(
     val replacement: String = "",
     val enabled: Boolean = true,
     val ignoreCase: Boolean = true,
+    val scopeBookId: String? = null,
 )
 
 internal data class ContextualFilterPreview(
@@ -28,6 +29,9 @@ internal data class ContextualFilterPreview(
 internal object ContextualFilterEngine {
     private const val MAX_PATTERN_LENGTH = 500
     private const val MAX_TEXT_LENGTH = 10_000_000
+
+    fun rulesForBook(rules: List<ContextualFilterRule>, bookId: String): List<ContextualFilterRule> =
+        rules.filter { it.scopeBookId == null || it.scopeBookId == bookId }
 
     fun preview(input: String, rules: List<ContextualFilterRule>): ContextualFilterPreview {
         require(input.length <= MAX_TEXT_LENGTH) { "El texto supera el límite de procesamiento de 10 MB." }
