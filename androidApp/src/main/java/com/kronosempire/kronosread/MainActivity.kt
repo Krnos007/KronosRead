@@ -158,6 +158,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var sourceLanguage by remember { mutableStateOf("en") }
     var targetLanguage by remember { mutableStateOf("es") }
     var translatedContent by remember { mutableStateOf<String?>(null) }
+    var showBilingualTranslation by remember { mutableStateOf(false) }
     var translationError by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
     var speechReady by remember { mutableStateOf(false) }
@@ -231,6 +232,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         translatedContent = null
         translationError = null
         selectedChapterIndex = 0
+        showBilingualTranslation = false
         speechController.stop()
         speechPosition = 0
         speechError = null
@@ -867,6 +869,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                     selectedChapterIndex = index
                                                     translatedContent = null
                                                     translationError = null
+                                                    showBilingualTranslation = false
                                                     val layout = readerTextLayout
                                                     if (layout != null && content.isNotEmpty()) {
                                                         val safeOffset = targetOffset.coerceIn(0, content.length - 1)
@@ -988,10 +991,25 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         if (translatedContent != null) {
-                            Card(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                            Card(Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(if (epubChapters.isNotEmpty()) "Traducción · ${epubChapters.getOrNull(selectedChapterIndex)?.title ?: "Capítulo"}" else "Traducción del libro", style = MaterialTheme.typography.titleSmall)
-                                    Text(translatedContent.orEmpty(), Modifier.verticalScroll(rememberScrollState()))
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text("Mostrar original y traducción", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                        Switch(
+                                            checked = showBilingualTranslation,
+                                            onCheckedChange = { showBilingualTranslation = it }
+                                        )
+                                    }
+                                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (showBilingualTranslation) {
+                                            Text("Original", style = MaterialTheme.typography.labelLarge)
+                                            Text(epubChapters.getOrNull(selectedChapterIndex)?.text ?: content)
+                                            HorizontalDivider()
+                                            Text("Traducción", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                        Text(translatedContent.orEmpty())
+                                    }
                                 }
                             }
                         }
