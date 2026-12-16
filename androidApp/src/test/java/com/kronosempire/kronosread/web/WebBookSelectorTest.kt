@@ -40,4 +40,31 @@ class WebBookSelectorTest {
             extractChapterText(Jsoup.parse(html), "//section[@id='missing']", "XPath")
         }
     }
+    @Test
+    fun removesConfiguredElementsBeforeExtraction() {
+        val dirty = """<html><body><article><p>Historia real.</p><div class="promo">Compra ahora</div></article></body></html>"""
+        val text = extractChapterText(Jsoup.parse(dirty), "article", "CSS", listOf(".promo"))
+        assertEquals("Historia real.", text)
+    }
+
+    @Test
+    fun autoDetectsMainContentWhenDefaultArticleIsMissing() {
+        val page = Jsoup.parse("""
+            <html><body><nav><a>Inicio</a></nav><main class="entry-content">
+            <h1>La historia</h1>
+            <p>Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. Texto narrativo de la novela. </p>
+            <p>Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. Otro párrafo de la historia. </p>
+            </main></body></html>
+        """.trimIndent())
+        val text = extractChapterText(page, "article", "CSS")
+        assertEquals(true, text.contains("Texto narrativo"))
+        assertEquals(false, text.contains("Inicio"))
+    }
+
+    @Test
+    fun extractsChapterTitleWithConfiguredCssSelector() {
+        val page = Jsoup.parse("<html><head><title>Nombre genérico</title></head><body><h2 class='chapter-title'>Capítulo especial</h2></body></html>")
+        assertEquals("Capítulo especial", extractChapterTitle(page, ".chapter-title"))
+    }
+
 }
