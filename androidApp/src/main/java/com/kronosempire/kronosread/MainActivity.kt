@@ -42,6 +42,8 @@ import com.kronosempire.kronosread.data.*
 import com.kronosempire.kronosread.translation.CachedTranslationProvider
 import com.kronosempire.kronosread.speech.AndroidSpeechController
 import com.kronosempire.kronosread.web.WebBookImporter
+import com.kronosempire.kronosread.web.WebSiteProfile
+import com.kronosempire.kronosread.web.WebSiteProfileStore
 import com.kronosempire.kronosread.processing.TextProcessingEngine
 import com.kronosempire.kronosread.processing.CleanupOptions
 import com.kronosempire.kronosread.processing.CleanupPreview
@@ -148,6 +150,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var readerTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val preferences = remember(context) { context.getSharedPreferences("kronosread_settings", Context.MODE_PRIVATE) }
     val filterRuleStore = remember(preferences) { ContextualFilterRuleStore(preferences) }
+    val webSiteProfileStore = remember(preferences) { WebSiteProfileStore(preferences) }
     var readerTheme by remember { mutableStateOf(preferences.getString("readerTheme", "Claro") ?: "Claro") }
     var immersiveMode by remember { mutableStateOf(false) }
     var warmLightIntensity by remember { mutableFloatStateOf(preferences.getFloat("warmLightIntensity", 0f)) }
@@ -188,6 +191,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var detectedWebUrls by remember { mutableStateOf(emptyList<String>()) }
     var webCssSelector by remember { mutableStateOf("article") }
     var webSelectorMode by remember { mutableStateOf(preferences.getString("webSelectorMode", "CSS") ?: "CSS") }
+    var webTitleSelector by remember { mutableStateOf("h1") }
+    var webRemoveSelectors by remember { mutableStateOf(".advertisement, .ads, .share-buttons, .navigation") }
+    var activeWebProfile by remember { mutableStateOf<WebSiteProfile?>(null) }
+    var webProfileStatus by remember { mutableStateOf<String?>(null) }
+    var webProfileCount by remember { mutableIntStateOf(webSiteProfileStore.all().size) }
     var isDownloadingWeb by remember { mutableStateOf(false) }
     var webImportStatus by remember { mutableStateOf<String?>(null) }
     var webImportError by remember { mutableStateOf<String?>(null) }
@@ -348,6 +356,17 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         speechError = null
     }
     LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
+    LaunchedEffect(webSiteUrl) {
+        val profile = withContext(Dispatchers.IO) { webSiteProfileStore.findForUrl(webSiteUrl) }
+        if (profile != null) {
+            activeWebProfile = profile
+            webCssSelector = profile.contentSelector
+            webSelectorMode = profile.selectorMode
+            webTitleSelector = profile.titleSelector
+            webRemoveSelectors = profile.removeSelectors.joinToString(", ")
+            webProfileStatus = "Perfil aplicado automáticamente: ${profile.displayName}"
+        }
+    }
     fun openBook(book: DocumentEntity) {
         scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
         selected = book
@@ -881,10 +900,34 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                     OutlinedTextField(value = webFirstChapterUrl, onValueChange = { webFirstChapterUrl = it; detectedWebUrls = emptyList() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL del primer capítulo") })
                                     OutlinedTextField(value = webCssSelector, onValueChange = { webCssSelector = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (webSelectorMode == "CSS") "Selector CSS del texto" else "Expresión XPath del texto") })
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(selected = webSelectorMode == "CSS", onClick = { webSelectorMode = "CSS"; preferences.edit().putString("webSelectorMode", "CSS").apply() }, label = { Text("CSS") })
-                                        FilterChip(selected = webSelectorMode == "XPath", onClick = { webSelectorMode = "XPath"; preferences.edit().putString("webSelectorMode", "XPath").apply() }, label = { Text("XPath") })
+                                        FilterChip(selected = webSelectorMode == "CSS", onClick = { webSelectorMode = "CSS"; activeWebProfile = null; preferences.edit().putString("webSelectorMode", "CSS").apply() }, label = { Text("CSS") })
+                                        FilterChip(selected = webSelectorMode == "XPath", onClick = { webSelectorMode = "XPath"; activeWebProfile = null; preferences.edit().putString("webSelectorMode", "XPath").apply() }, label = { Text("XPath") })
                                     }
+                                    OutlinedTextField(value = webTitleSelector, onValueChange = { webTitleSelector = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Selector CSS del título") })
+                                    OutlinedTextField(value = webRemoveSelectors, onValueChange = { webRemoveSelectors = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Selectores CSS para eliminar (separados por comas)") }, minLines = 2)
                                     Text(if (webSelectorMode == "CSS") "Ejemplos: article, main .chapter, #content." else "Ejemplos: //article, //*[@class='chapter'], //main[@id='content'].", style = MaterialTheme.typography.bodySmall)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(enabled = webSiteUrl.startsWith("https://", true), onClick = {
+                                            runCatching {
+                                                val host = java.net.URI(webSiteUrl.trim()).host ?: error("Dominio no válido.")
+                                                val profile = WebSiteProfile(
+                                                    id = host.lowercase(), displayName = host, host = host,
+                                                    contentSelector = webCssSelector.trim(),
+                                                    selectorMode = webSelectorMode,
+                                                    titleSelector = webTitleSelector.trim(),
+                                                    removeSelectors = webRemoveSelectors.split(",").map(String::trim).filter(String::isNotBlank)
+                                                )
+                                                webSiteProfileStore.save(profile)
+                                                activeWebProfile = profile
+                                                webProfileCount = webSiteProfileStore.all().size
+                                                webProfileStatus = "Perfil guardado para $host."
+                                                webImportError = null
+                                            }.onFailure { webImportError = it.message ?: "No se pudo guardar el perfil." }
+                                        }) { Text("Guardar perfil del sitio") }
+                                        Text("${webProfileCount} perfiles guardados", Modifier.align(androidx.compose.ui.Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (activeWebProfile != null) Text("Perfil activo: ${activeWebProfile?.displayName}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    if (webProfileStatus != null) Text(webProfileStatus.orEmpty(), style = MaterialTheme.typography.bodySmall)
                                     Text("KronosRead seguirá los enlaces de capítulo siguiente del mismo sitio, con un máximo de 100 capítulos.", style = MaterialTheme.typography.bodySmall)
                                     OutlinedButton(enabled = webSiteUrl.isNotBlank() && webFirstChapterUrl.isNotBlank() && !isDownloadingWeb, modifier = Modifier.fillMaxWidth(), onClick = {
                                         scope.launch {
@@ -893,7 +936,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                             webImportStatus = "Detectando capítulos…"
                                             detectedWebUrls = emptyList()
                                             try {
-                                                detectedWebUrls = WebBookImporter().discoverChapterUrls(webSiteUrl, webFirstChapterUrl) { message -> scope.launch { webImportStatus = message } }
+                                                detectedWebUrls = WebBookImporter().discoverChapterUrls(webSiteUrl, webFirstChapterUrl, onProgress = { message -> scope.launch { webImportStatus = message } }, profile = activeWebProfile)
                                                 webImportStatus = "Se detectaron ${detectedWebUrls.size} capítulos. Revisa la vista previa."
                                             } catch (error: Throwable) {
                                                 webImportError = error.message ?: "No se pudieron detectar capítulos."
@@ -916,7 +959,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                                 val target = File(context.filesDir, "library/web-${UUID.randomUUID()}.epub")
                                                 val saved = WebBookImporter().downloadAsEpub(webBookTitle, detectedWebUrls, webCssSelector, target, onProgress = { message ->
                                                     scope.launch { webImportStatus = message }
-                                                }, selectorMode = webSelectorMode)
+                                                }, selectorMode = webSelectorMode, profile = activeWebProfile)
                                                 val title = webBookTitle.ifBlank { "Libro web" }
                                                 dao.insertDocument(DocumentEntity(UUID.randomUUID().toString(), title, saved.absolutePath, System.currentTimeMillis()))
                                                 webImportStatus = "EPUB creado y añadido a tu biblioteca."
