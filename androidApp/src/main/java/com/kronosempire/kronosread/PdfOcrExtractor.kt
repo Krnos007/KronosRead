@@ -54,6 +54,9 @@ internal object PdfOcrExtractor {
                     if (result.text.isNotBlank()) {
                         if (output.isNotEmpty()) output.append("\n\n")
                         output.append(result.text.trim())
+                        require(output.length <= 10_000_000) {
+                            "El resultado del OCR supera el límite de 10 millones de caracteres."
+                        }
                     }
                 } finally {
                     bitmap.recycle()
