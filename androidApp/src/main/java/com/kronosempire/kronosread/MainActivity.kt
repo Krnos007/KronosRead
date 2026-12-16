@@ -1256,6 +1256,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         OutlinedButton(enabled = regexPreviewText != null, onClick = {
                                             content = regexPreviewText.orEmpty()
                                             regexPreviewText = null
+                                            cleanupPreview = null
                                             processingStatus = "Sustitución aplicada."
                                         }) { Text("Aplicar") }
                                     }
