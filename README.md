@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.40.0
+- Añade filtros contextuales por expresión regular con categoría y tres acciones: plegar mediante marcador, eliminar o sustituir.
+- Incluye vista previa, contador de coincidencias y restauración del texto previo; el archivo original de la biblioteca no se modifica.
+- Valida patrones vacíos y limita el tamaño del patrón y del texto procesado.
+- Añade pruebas unitarias para las acciones, reglas desactivadas y expresiones regulares inválidas.
+
 ## v0.39.0
 - Añade limpieza inteligente con vista previa y aplicación reversible: duplicados consecutivos, promociones, navegación/números de página y algunas marcas de agua conocidas.
 - Reglas conservadoras en español, inglés y chino; los duplicados no consecutivos se conservan para evitar borrar motivos narrativos o diálogos repetidos.
