@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.mlkit.translate)
     implementation(libs.jsoup)
     implementation(libs.pdfbox.android)
+    implementation(libs.mlkit.text.recognition)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
