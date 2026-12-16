@@ -326,11 +326,20 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             translatedEpubStatus = "Creando EPUB traducido…"
             runCatching {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { output ->
-                        TranslatedEpubExporter.export(
-                            File(pending.sourcePath), output, pending.translations, pending.targetLanguage
-                        )
-                    } ?: error("Android no permitió guardar el EPUB.")
+                    val temporary = File(context.cacheDir, "kronos-translated-${UUID.randomUUID()}.epub")
+                    try {
+                        val count = temporary.outputStream().buffered().use { output ->
+                            TranslatedEpubExporter.export(
+                                File(pending.sourcePath), output, pending.translations, pending.targetLanguage
+                            )
+                        }
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            temporary.inputStream().buffered().use { it.copyTo(output) }
+                        } ?: error("Android no permitió guardar el EPUB.")
+                        count
+                    } finally {
+                        temporary.delete()
+                    }
                 }
             }.onSuccess { count ->
                 translatedEpubStatus = "EPUB traducido exportado: $count capítulo(s)."
@@ -342,6 +351,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             exportingTranslatedEpub = false
         } else if (uri == null) {
             pendingTranslatedEpub = null
+            exportingTranslatedEpub = false
+            translatedEpubStatus = "Exportación cancelada."
         }
     }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
