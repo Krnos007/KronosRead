@@ -36,7 +36,7 @@ class MlKitTranslationProvider : TranslationProvider {
         )
         try {
             Tasks.await(translator.downloadModelIfNeeded(DownloadConditions.Builder().build()))
-            text.chunked(MAX_CHUNK_CHARS)
+            TranslationChunker.split(text, MAX_CHUNK_CHARS)
                 .map { chunk -> Tasks.await(translator.translate(chunk)) }
                 .joinToString(separator = "")
         } finally {
