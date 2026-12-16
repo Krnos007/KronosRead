@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.43.0
+- Permite editar reglas contextuales guardadas sin crear duplicados.
+- Conserva ID, alcance global o por libro y sensibilidad a mayúsculas/minúsculas al editar.
+- Añade control explícito para ignorar mayúsculas/minúsculas y cancelar la edición.
+
+
 ## v0.41.0
 - Añade biblioteca local de reglas de filtros contextuales, persistidas entre sesiones.
 - Permite guardar reglas globales o asociadas al ID de un libro, activar/desactivar y eliminar cada regla.
