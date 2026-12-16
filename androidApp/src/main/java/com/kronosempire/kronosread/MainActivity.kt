@@ -97,7 +97,12 @@ private suspend fun extractBookContent(context: Context, file: File): LoadedBook
         "pdf" -> {
             val text = runCatching { PdfTextExtractor.extract(context, file) }.getOrNull().orEmpty().trim()
             if (text.isNotBlank()) LoadedBookContent(text, emptyList())
-            else LoadedBookContent("", emptyList(), usePdfRenderer = true)
+            else {
+                val cachedOcr = pdfOcrCacheFile(context, file)
+                val recognized = if (cachedOcr.isFile) cachedOcr.readText(Charsets.UTF_8).trim() else ""
+                if (recognized.isNotBlank()) LoadedBookContent(recognized, emptyList())
+                else LoadedBookContent("", emptyList(), usePdfRenderer = true)
+            }
         }
         "txt" -> {
             val text = file.readText(Charsets.UTF_8).removePrefix("\uFEFF").trim()
@@ -106,6 +111,20 @@ private suspend fun extractBookContent(context: Context, file: File): LoadedBook
         }
         else -> error("Formato no compatible. Usa EPUB, PDF, TXT o DOCX.")
     }
+}
+
+private fun pdfOcrCacheFile(context: Context, file: File): File {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    val key = digest.digest().joinToString("") { "%02x".format(it) }
+    return File(File(context.filesDir, "pdf_ocr"), "$key.txt")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,6 +140,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var isLoadingContent by remember { mutableStateOf(false) }
     var contentLoadError by remember { mutableStateOf<String?>(null) }
     var pdfUseVisualReader by remember { mutableStateOf(false) }
+    var pdfOcrInProgress by remember { mutableStateOf(false) }
+    var pdfOcrProgress by remember { mutableStateOf("") }
     var epubChapters by remember { mutableStateOf(emptyList<EpubChapter>()) }
     var selectedChapterIndex by remember { mutableIntStateOf(0) }
     var chapterMenuOpen by remember { mutableStateOf(false) }
@@ -1582,7 +1603,43 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 isLoadingContent -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text("Preparando texto para leer…") } }
                                 contentLoadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text(contentLoadError.orEmpty(), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error) }
                                 pdfUseVisualReader -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Este PDF no contiene texto seleccionable. Se muestra como documento visual; para convertirlo hace falta OCR.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("PDF escaneado: puedes leer las páginas como imágenes o reconocer el texto sin conexión. El OCR usa el modelo latino integrado y admite hasta 250 páginas por operación.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Button(enabled = !pdfOcrInProgress, onClick = {
+                                            val pdfFile = File(selected!!.localPath)
+                                            pdfOcrInProgress = true
+                                            pdfOcrProgress = "Preparando OCR…"
+                                            contentLoadError = null
+                                            scope.launch {
+                                                val result = runCatching {
+                                                    withContext(Dispatchers.IO) {
+                                                        PdfOcrExtractor.extract(pdfFile) { done, total ->
+                                                            scope.launch { pdfOcrProgress = "Reconociendo página $done de $total…" }
+                                                        }
+                                                    }
+                                                }
+                                                result.onSuccess { recognized ->
+                                                    if (recognized.isBlank()) {
+                                                        pdfOcrProgress = "No se reconoció texto. Puedes volver a intentarlo con un escaneo de mayor contraste."
+                                                    } else {
+                                                        withContext(Dispatchers.IO) {
+                                                            val cache = pdfOcrCacheFile(context, pdfFile)
+                                                            cache.parentFile?.mkdirs()
+                                                            cache.writeText(recognized, Charsets.UTF_8)
+                                                        }
+                                                        content = recognized
+                                                        pdfUseVisualReader = false
+                                                        pdfOcrProgress = "OCR completado y guardado para uso sin conexión."
+                                                    }
+                                                }.onFailure { error ->
+                                                    pdfOcrProgress = error.message ?: "No se pudo reconocer el texto del PDF."
+                                                }
+                                                pdfOcrInProgress = false
+                                            }
+                                        }) { Text(if (pdfOcrInProgress) "Reconociendo…" else "Reconocer texto (OCR)") }
+                                        if (pdfOcrInProgress) CircularProgressIndicator()
+                                        Text(pdfOcrProgress, style = MaterialTheme.typography.bodySmall)
+                                    }
                                     PdfReader(File(selected!!.localPath), Modifier.weight(1f).fillMaxWidth(), pdfInitialPage, onPageChanged = { page ->
                                         pdfCurrentPage = page
                                         val book = selected

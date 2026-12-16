@@ -13,8 +13,8 @@ android {
         applicationId = "com.kronosempire.kronosread"
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
-        versionName = "0.45.0"
+        versionCode = 49
+        versionName = "0.46.0"
     }
 
     buildFeatures { compose = true }
@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.mlkit.translate)
     implementation(libs.jsoup)
     implementation(libs.pdfbox.android)
+    implementation(libs.mlkit.text.recognition)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
