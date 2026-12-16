@@ -1,5 +1,13 @@
 # KronosRead
 
+## v0.29.0
+- Añade restauración de copias ZIP exportadas por KronosRead v1.
+- Recupera libros, metadatos, progreso de lectura y marcadores en una transacción de Room.
+- Valida formato, identificadores, rutas internas, extensiones y límites de tamaño antes de importar.
+- Evita rutas ZIP arbitrarias y elimina archivos restaurados si falla la operación.
+
+# KronosRead
+
 ## v0.28.0
 - Extrae portadas EPUB 2/3 declaradas en OPF y las guarda en almacenamiento privado de la aplicación.
 - Muestra miniaturas de portada en tarjetas de la biblioteca con marcador alternativo cuando el EPUB no declara portada.
