@@ -13,7 +13,7 @@ class TextProcessingEngineTest {
 
         assertEquals(1, preview.removedDuplicates)
         assertTrue(preview.cleanedText.contains("The same phrase appears again"))
-        assertEquals(2, preview.cleanedText.lines().size)
+        assertEquals(2, preview.cleanedText.split("\\n\\n").size)
         assertEquals(input, preview.originalText)
     }
 
