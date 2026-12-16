@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.41.0
+- Añade biblioteca local de reglas de filtros contextuales, persistidas entre sesiones.
+- Permite guardar reglas globales o asociadas al ID de un libro, activar/desactivar y eliminar cada regla.
+- Incluye vista previa conjunta de las reglas habilitadas que correspondan al libro abierto.
+- Las reglas se guardan en las preferencias privadas de la aplicación; no requieren conexión ni modifican los archivos originales.
+
 ## v0.40.0
 - Añade filtros contextuales por expresión regular con categoría y tres acciones: plegar mediante marcador, eliminar o sustituir.
 - Incluye vista previa, contador de coincidencias y restauración del texto previo; el archivo original de la biblioteca no se modifica.
