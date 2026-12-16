@@ -28,12 +28,27 @@ class ContextualFilterEngineTest {
     }
 
     @Test
-    fun foldActionLeavesCategoryMarker() {
+    fun foldActionKeepsOriginalFragmentInExpandableMetadata() {
         val preview = ContextualFilterEngine.preview(
             "Before spoiler After",
             listOf(ContextualFilterRule("spoiler", "Ocultar spoiler", "Spoiler", "spoiler", FilterAction.FOLD))
         )
-        assertEquals("Before 〔Spoiler〕 After", preview.filteredText)
+        assertEquals("Before " + preview.foldedFragments.single().marker + " After", preview.filteredText)
+        assertEquals("spoiler", preview.foldedFragments.single().originalText)
+        assertEquals("Spoiler", preview.foldedFragments.single().category)
+        assertEquals("Before spoiler After", preview.originalText)
+    }
+
+    @Test
+    fun multipleFoldMatchesReceiveIndependentStableMarkers() {
+        val preview = ContextualFilterEngine.preview(
+            "spoiler one and spoiler two",
+            listOf(ContextualFilterRule("spoiler", "Ocultar", "Spoiler", "spoiler", FilterAction.FOLD))
+        )
+        assertEquals(2, preview.foldedFragments.size)
+        assertEquals(listOf("spoiler", "spoiler"), preview.foldedFragments.map { it.originalText })
+        assertTrue(preview.foldedFragments[0].marker != preview.foldedFragments[1].marker)
+        assertEquals(2, preview.totalMatches)
     }
 
     @Test

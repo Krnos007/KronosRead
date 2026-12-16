@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,6 +47,7 @@ import com.kronosempire.kronosread.processing.CleanupOptions
 import com.kronosempire.kronosread.processing.CleanupPreview
 import com.kronosempire.kronosread.processing.ContextualFilterEngine
 import com.kronosempire.kronosread.processing.ContextualFilterRule
+import com.kronosempire.kronosread.processing.FoldedFragment
 import com.kronosempire.kronosread.processing.ContextualFilterPreview
 import com.kronosempire.kronosread.processing.FilterAction
 import com.kronosempire.kronosread.processing.FilterRuleExchangeCodec
@@ -204,6 +207,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var filterCategory by remember { mutableStateOf("Contenido filtrado") }
     var filterReplacement by remember { mutableStateOf("") }
     var filterAction by remember { mutableStateOf(FilterAction.FOLD) }
+    var activeFoldFragments by remember { mutableStateOf(emptyList<FoldedFragment>()) }
+    var expandedFoldIds by remember { mutableStateOf(emptySet<String>()) }
     var filterPreview by remember { mutableStateOf<ContextualFilterPreview?>(null) }
     var savedFilterRules by remember { mutableStateOf(emptyList<ContextualFilterRule>()) }
     var filterRuleName by remember { mutableStateOf("Nueva regla") }
@@ -211,12 +216,52 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var filterRuleScopeBookId by remember { mutableStateOf<String?>(null) }
     var filterRuleIgnoreCase by remember { mutableStateOf(true) }
     var pendingRuleImport by remember { mutableStateOf<RuleExchangePreview?>(null) }
+    val readerAnnotatedText = remember(content, activeFoldFragments, expandedFoldIds, speechRange, isSpeaking) {
+        buildAnnotatedString {
+            var cursor = 0
+            activeFoldFragments.forEach { fragment ->
+                val start = content.indexOf(fragment.marker, cursor)
+                if (start >= cursor) {
+                    append(content.substring(cursor, start))
+                    pushStringAnnotation("kronos-fold", fragment.id)
+                    if (fragment.id in expandedFoldIds) {
+                        append(fragment.originalText)
+                        append("〔ocultar〕")
+                    } else {
+                        append("〔" + fragment.category + " · mostrar〕")
+                    }
+                    pop()
+                    cursor = start + fragment.marker.length
+                }
+            }
+            append(content.substring(cursor))
+            if (activeFoldFragments.isEmpty()) {
+                val range = speechRange
+                if (isSpeaking && range != null && !range.isEmpty()) {
+                    val start = range.first.coerceIn(0, content.length)
+                    val end = (range.last + 1).coerceIn(start, content.length)
+                    if (end > start) addStyle(
+                        SpanStyle(background = Color(0xFFFFD54F), color = Color(0xFF241D12)),
+                        start,
+                        end
+                    )
+                }
+            }
+        }
+    }
+
+    val readerSpeechText = remember(content, activeFoldFragments) {
+        activeFoldFragments.fold(content) { text, fragment ->
+            text.replace(fragment.marker, fragment.originalText)
+        }
+    }
+
     var filterRuleError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(speechRange, isSpeaking, readerTextLayout) {
         val range = speechRange
         val layout = readerTextLayout
-        if (isSpeaking && range != null && !range.isEmpty() && layout != null && content.isNotEmpty()) {
+        if (isSpeaking && activeFoldFragments.isEmpty() && range != null && !range.isEmpty() && layout != null && content.isNotEmpty()) {
             val offset = range.first.coerceIn(0, content.length)
             val line = layout.getLineForOffset(offset)
             val lineTop = layout.getLineTop(line).toInt()
@@ -263,6 +308,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
             .apply()
     }
     LaunchedEffect(selected?.id) {
+        activeFoldFragments = emptyList()
+        expandedFoldIds = emptySet()
         translationGeneration++
         translatedContent = null
         translationError = null
@@ -1186,10 +1233,10 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        enabled = speechReady && content.isNotBlank() && !isSpeaking,
+                                        enabled = speechReady && readerAnnotatedText.text.isNotBlank() && !isSpeaking,
                                         onClick = {
                                             speechError = null
-                                            speechController.speak(content, sourceLanguage)
+                                            speechController.speak(readerSpeechText, sourceLanguage)
                                         }
                                     ) { Text(if (speechPosition > 0 && speechPosition < content.length) "Reiniciar" else "Leer") }
                                     OutlinedButton(enabled = isSpeaking, onClick = { speechController.pause() }) { Text("Pausar") }
@@ -1433,7 +1480,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         OutlinedTextField(value = filterReplacement, onValueChange = { filterReplacement = it; filterPreview = null }, modifier = Modifier.fillMaxWidth(), label = { Text("Texto de sustitución") })
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        FilterChip(selected = filterAction == FilterAction.FOLD, onClick = { filterAction = FilterAction.FOLD; filterPreview = null }, label = { Text("Plegar") })
+                                        FilterChip(selected = filterAction == FilterAction.FOLD, onClick = { filterAction = FilterAction.FOLD; filterPreview = null }, label = { Text("Plegar / desplegar") })
                                         FilterChip(selected = filterAction == FilterAction.REMOVE, onClick = { filterAction = FilterAction.REMOVE; filterPreview = null }, label = { Text("Eliminar") })
                                         FilterChip(selected = filterAction == FilterAction.REPLACE, onClick = { filterAction = FilterAction.REPLACE; filterPreview = null }, label = { Text("Sustituir") })
                                     }
@@ -1452,7 +1499,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                             }
                                         }) { Text("Previsualizar filtro") }
                                         OutlinedButton(enabled = filterPreview != null, onClick = {
-                                            filterPreview?.let { content = it.filteredText }
+                                            filterPreview?.let {
+                                                content = it.filteredText
+                                                activeFoldFragments = it.foldedFragments
+                                                expandedFoldIds = emptySet()
+                                            }
                                             cleanupPreview = null
                                             regexPreviewText = null
                                             processingStatus = "Filtro aplicado. Puedes restaurar el texto anterior."
@@ -1462,6 +1513,8 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         Text("Coincidencias: \${preview.totalMatches} · Vista previa: " + preview.filteredText.take(450), style = MaterialTheme.typography.bodySmall)
                                         OutlinedButton(onClick = {
                                             content = preview.originalText
+                                            activeFoldFragments = emptyList()
+                                            expandedFoldIds = emptySet()
                                             filterPreview = null
                                             processingStatus = "Filtro deshecho; texto anterior restaurado."
                                         }) { Text("Deshacer filtro") }
@@ -1470,7 +1523,9 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         OutlinedButton(onClick = {
                                             val book = selected
                                             if (book != null) scope.launch {
-                                                content = withContext(Dispatchers.IO) {
+                                                activeFoldFragments = emptyList()
+                                            expandedFoldIds = emptySet()
+                                            content = withContext(Dispatchers.IO) {
                                                     val file = File(book.localPath)
                                                     runCatching { when (file.extension.lowercase()) { "epub" -> EpubTextExtractor.extract(file)
                                                         "docx" -> DocxTextExtractor.extract(file); "pdf" -> PdfTextExtractor.extract(context, file); else -> file.readText(Charsets.UTF_8) } }.getOrDefault("")
@@ -1529,20 +1584,18 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 }
                                 content.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { Text("No se encontró texto legible en este archivo.", Modifier.padding(24.dp)) }
                                 else -> Text(
-                                    buildAnnotatedString {
-                                        append(content)
-                                        val range = speechRange
-                                        if (isSpeaking && range != null && !range.isEmpty()) {
-                                            val start = range.first.coerceIn(0, content.length)
-                                            val end = (range.last + 1).coerceIn(start, content.length)
-                                            if (end > start) addStyle(
-                                                SpanStyle(background = Color(0xFFFFD54F), color = Color(0xFF241D12)),
-                                                start,
-                                                end
-                                            )
+                                    readerAnnotatedText,
+                                    Modifier.fillMaxSize().verticalScroll(scrollState).pointerInput(readerAnnotatedText) {
+                                        detectTapGestures { tap ->
+                                            val offset = readerTextLayout?.getOffsetForPosition(tap)
+                                            if (offset != null) {
+                                                val foldId = readerAnnotatedText.getStringAnnotations("kronos-fold", offset, offset).firstOrNull()?.item
+                                                if (foldId != null) {
+                                                    expandedFoldIds = if (foldId in expandedFoldIds) expandedFoldIds - foldId else expandedFoldIds + foldId
+                                                }
+                                            }
                                         }
                                     },
-                                    Modifier.fillMaxSize().verticalScroll(scrollState),
                                     onTextLayout = { readerTextLayout = it },
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontSize = fontSize.sp,

@@ -18,10 +18,18 @@ internal data class ContextualFilterRule(
     val scopeBookId: String? = null,
 )
 
+internal data class FoldedFragment(
+    val id: String,
+    val marker: String,
+    val category: String,
+    val originalText: String,
+)
+
 internal data class ContextualFilterPreview(
     val originalText: String,
     val filteredText: String,
     val matchCounts: Map<String, Int>,
+    val foldedFragments: List<FoldedFragment> = emptyList(),
 ) {
     val totalMatches: Int get() = matchCounts.values.sum()
 }
@@ -37,6 +45,8 @@ internal object ContextualFilterEngine {
         require(input.length <= MAX_TEXT_LENGTH) { "El texto supera el límite de procesamiento de 10 MB." }
         var result = input
         val counts = linkedMapOf<String, Int>()
+        val foldedFragments = mutableListOf<FoldedFragment>()
+        var foldIndex = 0
 
         rules.filter { it.enabled }.forEach { rule ->
             require(rule.pattern.isNotBlank()) { "La regla '" + rule.name + "' no tiene patrón." }
@@ -47,13 +57,18 @@ internal object ContextualFilterEngine {
             counts[rule.id] = count
             if (count == 0) return@forEach
 
-            val replacement = when (rule.action) {
-                FilterAction.REMOVE -> ""
-                FilterAction.REPLACE -> rule.replacement
-                FilterAction.FOLD -> "〔" + rule.category.ifBlank { "fragmento oculto" } + "〕"
+            result = when (rule.action) {
+                FilterAction.REMOVE -> regex.replace(result, "")
+                FilterAction.REPLACE -> regex.replace(result, rule.replacement)
+                FilterAction.FOLD -> regex.replace(result) { match ->
+                    val id = rule.id + "-" + foldIndex++
+                    val category = rule.category.ifBlank { "fragmento oculto" }
+                    val marker = "[[_KR_FOLD_" + id + "_]]"
+                    foldedFragments += FoldedFragment(id, marker, category, match.value)
+                    marker
+                }
             }
-            result = regex.replace(result, replacement)
         }
-        return ContextualFilterPreview(input, result, counts)
+        return ContextualFilterPreview(input, result, counts, foldedFragments)
     }
 }

@@ -1,5 +1,18 @@
 # KronosRead
 
+## v0.44.0
+- Los filtros de acción Plegar conservan cada coincidencia como fragmento reversible e independiente.
+- El lector muestra controles para desplegar u ocultar cada fragmento sin modificar el archivo original.
+- La lectura TTS continúa incluyendo el texto completo de los fragmentos plegados.
+
+
+## v0.44.0
+- Los filtros con acción Plegar conservan el fragmento original y generan un marcador expandible dentro del lector.
+- Tocar el marcador muestra el texto oculto; tocar de nuevo lo vuelve a plegar.
+- Cada coincidencia tiene un identificador independiente; el texto fuente permanece disponible para deshacer.
+- La lectura en voz alta usa el texto visible, por lo que no pronuncia los identificadores internos de los marcadores.
+- Al cambiar de libro se restablece el estado visual de plegado.
+
 ## v0.43.0
 - Permite editar reglas contextuales guardadas sin crear duplicados.
 - Conserva ID, alcance global o por libro y sensibilidad a mayúsculas/minúsculas al editar.
