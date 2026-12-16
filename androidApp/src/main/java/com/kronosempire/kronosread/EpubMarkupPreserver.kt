@@ -24,7 +24,7 @@ internal object EpubMarkupPreserver {
         val textNodes = mutableListOf<TextNode>()
         NodeTraversor.traverse(object : NodeVisitor {
             override fun head(node: org.jsoup.nodes.Node, depth: Int) {
-                if (node is TextNode && node.wholeText().any { !it.isWhitespace() }) {
+                if (node is TextNode && node.wholeText.any { !it.isWhitespace() }) {
                     val parentTag = node.parent()?.normalName().orEmpty()
                     if (parentTag !in setOf("script", "style", "noscript")) textNodes += node
                 }
@@ -38,7 +38,7 @@ internal object EpubMarkupPreserver {
         }
 
         val weights = textNodes.map { node ->
-            node.wholeText().count { !it.isWhitespace() }.coerceAtLeast(1)
+            node.wholeText.count { !it.isWhitespace() }.coerceAtLeast(1)
         }
         val totalWeight = weights.sum().toDouble()
         var cumulativeWeight = 0
@@ -50,7 +50,7 @@ internal object EpubMarkupPreserver {
                 (cumulativeWeight / totalWeight * tokens.size).roundToInt()
                     .coerceIn(tokenStart, tokens.size)
             }
-            val original = node.wholeText()
+            val original = node.wholeText
             val prefix = original.takeWhile { it.isWhitespace() }
             val suffix = original.takeLastWhile { it.isWhitespace() }
             val replacement = tokens.subList(tokenStart, tokenEnd).joinToString(" ")
