@@ -120,6 +120,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var chapterMenuOpen by remember { mutableStateOf(false) }
     var readerTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val preferences = remember(context) { context.getSharedPreferences("kronosread_settings", Context.MODE_PRIVATE) }
+    val filterRuleStore = remember(preferences) { ContextualFilterRuleStore(preferences) }
     var readerTheme by remember { mutableStateOf(preferences.getString("readerTheme", "Claro") ?: "Claro") }
     var immersiveMode by remember { mutableStateOf(false) }
     var warmLightIntensity by remember { mutableFloatStateOf(preferences.getFloat("warmLightIntensity", 0f)) }
@@ -201,6 +202,11 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
     var filterReplacement by remember { mutableStateOf("") }
     var filterAction by remember { mutableStateOf(FilterAction.FOLD) }
     var filterPreview by remember { mutableStateOf<ContextualFilterPreview?>(null) }
+    var savedFilterRules by remember { mutableStateOf(emptyList<ContextualFilterRule>()) }
+    var filterRuleName by remember { mutableStateOf("Nueva regla") }
+    var filterRuleForCurrentBook by remember { mutableStateOf(false) }
+    var filterRuleError by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(speechRange, isSpeaking, readerTextLayout) {
         val range = speechRange
         val layout = readerTextLayout
@@ -293,6 +299,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         }
     }
 
+    LaunchedEffect(filterRuleStore) { savedFilterRules = filterRuleStore.loadAll() }
     LaunchedEffect(Unit) { dao.observeDocuments().collectLatest { books = it } }
     LaunchedEffect(selected?.id) {
         val book = selected ?: return@LaunchedEffect
@@ -1270,6 +1277,56 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         }) { Text("Aplicar") }
                                     }
                                     if (regexPreviewText != null) Text("Coincidencias: $regexMatches · Vista previa: " + regexPreviewText.orEmpty().take(450), style = MaterialTheme.typography.bodySmall)
+                                    Divider()
+                                    Text("Reglas reutilizables", style = MaterialTheme.typography.titleSmall)
+                                    OutlinedTextField(value = filterRuleName, onValueChange = { filterRuleName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre de la regla") })
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = filterRuleForCurrentBook, onCheckedChange = { filterRuleForCurrentBook = it })
+                                        Text(if (filterRuleForCurrentBook) "Solo este libro" else "Global (todos los libros)")
+                                    }
+                                    Button(enabled = filterRuleName.isNotBlank() && filterPattern.isNotBlank(), onClick = {
+                                        val rule = ContextualFilterRule(
+                                            id = UUID.randomUUID().toString().replace("-", ""),
+                                            name = filterRuleName.trim(),
+                                            category = filterCategory,
+                                            pattern = filterPattern,
+                                            action = filterAction,
+                                            replacement = filterReplacement,
+                                            scopeBookId = if (filterRuleForCurrentBook) selected?.id else null
+                                        )
+                                        runCatching { filterRuleStore.save(rule) }.onSuccess {
+                                            savedFilterRules = filterRuleStore.loadAll()
+                                            filterRuleError = null
+                                            processingStatus = "Regla guardada."
+                                        }.onFailure { filterRuleError = it.message ?: "No se pudo guardar la regla." }
+                                    }) { Text("Guardar regla") }
+                                    if (filterRuleForCurrentBook && selected == null) Text("Abre un libro para guardar una regla específica.", style = MaterialTheme.typography.bodySmall)
+                                    filterRuleError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                    savedFilterRules.forEach { rule ->
+                                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Checkbox(checked = rule.enabled, onCheckedChange = { enabled ->
+                                                filterRuleStore.setEnabled(rule.id, enabled)
+                                                savedFilterRules = filterRuleStore.loadAll()
+                                            })
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(rule.name, style = MaterialTheme.typography.bodyMedium)
+                                                Text((if (rule.scopeBookId == null) "Global" else "Solo un libro") + " · " + rule.category, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            TextButton(onClick = {
+                                                filterRuleStore.delete(rule.id)
+                                                savedFilterRules = filterRuleStore.loadAll()
+                                            }) { Text("Eliminar") }
+                                        }
+                                    }
+                                    Button(enabled = content.isNotBlank() && savedFilterRules.any { it.enabled && (it.scopeBookId == null || it.scopeBookId == selected?.id) }, onClick = {
+                                        runCatching {
+                                            ContextualFilterEngine.preview(content, ContextualFilterEngine.rulesForBook(savedFilterRules, selected?.id.orEmpty()))
+                                        }.onSuccess {
+                                            filterPreview = it
+                                            processingError = null
+                                            processingStatus = "Vista previa de reglas guardadas lista."
+                                        }.onFailure { processingError = it.message ?: "No se pudieron aplicar las reglas." }
+                                    }) { Text("Previsualizar reglas guardadas") }
                                     Divider()
                                     Text("Filtros contextuales · vista previa", style = MaterialTheme.typography.titleSmall)
                                     Text("Oculta, elimina o sustituye fragmentos que coincidan con una regla. El original se conserva para deshacer.", style = MaterialTheme.typography.bodySmall)
