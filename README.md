@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.39.0
+- Añade limpieza inteligente con vista previa y aplicación reversible: duplicados consecutivos, promociones, navegación/números de página y algunas marcas de agua conocidas.
+- Reglas conservadoras en español, inglés y chino; los duplicados no consecutivos se conservan para evitar borrar motivos narrativos o diálogos repetidos.
+- Las categorías se pueden activar/desactivar; el archivo fuente no se modifica y se puede deshacer la limpieza en memoria.
+- Añade pruebas unitarias para duplicados, promociones, navegación y contenido multilingüe.
+
 ## v0.38.0
 - Traducción EPUB consciente de bloques: cuando el motor conserva saltos de línea y coincide el número de bloques traducidos con los bloques originales, asigna cada línea al párrafo/encabezado/lista correspondiente.
 - Conserva el árbol XHTML, enlaces, imágenes, IDs y marcado en línea.
