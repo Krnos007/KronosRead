@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1024,6 +1025,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
 
 @Composable
 private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite: () -> Unit, onStatus: (String) -> Unit, onCollection: () -> Unit, onEditMetadata: () -> Unit, onRemove: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var coverBitmap by remember(book.id, book.localPath) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(book.id, book.localPath) {
         if (book.localPath.substringAfterLast('.', "").equals("epub", true)) {
@@ -1033,7 +1035,7 @@ private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite
                 val coverFile = File(context.filesDir, "covers/$digest")
                 val source = File(book.localPath)
                 if (!coverFile.isFile) EpubTextExtractor.extractCover(source, coverFile)
-                if (coverFile.isFile) BitmapFactory.decodeFile(coverFile.absolutePath) else null
+                if (coverFile.isFile) decodeCoverThumbnail(coverFile) else null
             }
         }
     }
@@ -1086,6 +1088,16 @@ private fun LibraryBookCard(book: DocumentEntity, onOpen: () -> Unit, onFavorite
         )
     }
 }
+
+
+private fun decodeCoverThumbnail(file: File): android.graphics.Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    var sample = 1
+    while (bounds.outWidth / sample > 320 || bounds.outHeight / sample > 480) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtMost(16) }
+    BitmapFactory.decodeFile(file.absolutePath, options)
+}.getOrNull()
 
 
 private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
