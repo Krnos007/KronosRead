@@ -1,5 +1,10 @@
 # KronosRead
 
+## v0.36.0
+- Mejora la segmentación de textos largos para ML Kit: prioriza párrafos, finales de frase y límites entre palabras.
+- Conserva todos los espacios y saltos originales al unir los resultados; evita cortar pares sustitutos Unicode/emojis.
+- Añade pruebas unitarias para reconstrucción exacta, límites de tamaño, párrafos y emojis.
+
 ## v0.35.0
 - Añade exportación de EPUB traducido completo: traduce todos los capítulos y conserva el paquete, orden de lectura, navegación, hojas de estilo y recursos del archivo.
 - El contenido de cada capítulo se reconstruye en párrafos; los estilos externos y recursos se conservan, pero no se garantiza mantener el formato HTML interno, enlaces o disposición exacta del original.
