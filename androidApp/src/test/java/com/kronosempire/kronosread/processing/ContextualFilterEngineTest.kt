@@ -1,0 +1,59 @@
+package com.kronosempire.kronosread.processing
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ContextualFilterEngineTest {
+    @Test
+    fun removeActionDeletesOnlyMatchingFragmentAndKeepsOriginal() {
+        val input = "Story begins.\n\n[Advertisement]\n\nStory continues."
+        val preview = ContextualFilterEngine.preview(
+            input,
+            listOf(ContextualFilterRule("ad", "Ads", "Promoción", "\\[Advertisement\\]", FilterAction.REMOVE))
+        )
+
+        assertEquals("Story begins.\n\n\n\nStory continues.", preview.filteredText)
+        assertEquals(input, preview.originalText)
+        assertEquals(1, preview.totalMatches)
+    }
+
+    @Test
+    fun replaceActionUsesConfiguredReplacement() {
+        val preview = ContextualFilterEngine.preview(
+            "Name: Alice",
+            listOf(ContextualFilterRule("name", "Anonimizar", "Privacidad", "Alice", FilterAction.REPLACE, "Unknown"))
+        )
+        assertEquals("Name: Unknown", preview.filteredText)
+    }
+
+    @Test
+    fun foldActionLeavesCategoryMarker() {
+        val preview = ContextualFilterEngine.preview(
+            "Before spoiler After",
+            listOf(ContextualFilterRule("spoiler", "Ocultar spoiler", "Spoiler", "spoiler", FilterAction.FOLD))
+        )
+        assertEquals("Before 〔Spoiler〕 After", preview.filteredText)
+    }
+
+    @Test
+    fun disabledRulesDoNotChangeText() {
+        val preview = ContextualFilterEngine.preview(
+            "Keep this promotion line",
+            listOf(ContextualFilterRule("promo", "Promoción", "Promoción", "promotion", FilterAction.REMOVE, enabled = false))
+        )
+        assertEquals("Keep this promotion line", preview.filteredText)
+        assertEquals(0, preview.totalMatches)
+    }
+
+    @Test
+    fun malformedRegexIsReportedInsteadOfSilentlyChangingText() {
+        val error = runCatching {
+            ContextualFilterEngine.preview(
+                "Some text",
+                listOf(ContextualFilterRule("bad", "Bad rule", "Test", "[", FilterAction.REMOVE))
+            )
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+    }
+}
