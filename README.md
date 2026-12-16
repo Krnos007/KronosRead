@@ -1,5 +1,10 @@
 # KronosRead
 
+## v0.29.1
+- Permite restaurar copias de seguridad válidas de bibliotecas vacías.
+
+# KronosRead
+
 ## v0.29.0
 - Añade restauración de copias ZIP exportadas por KronosRead v1.
 - Recupera libros, metadatos, progreso de lectura y marcadores en una transacción de Room.
