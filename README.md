@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.38.0
+- Traducción EPUB consciente de bloques: cuando el motor conserva saltos de línea y coincide el número de bloques traducidos con los bloques originales, asigna cada línea al párrafo/encabezado/lista correspondiente.
+- Conserva el árbol XHTML, enlaces, imágenes, IDs y marcado en línea.
+- Si la traducción no conserva una segmentación compatible, usa la distribución proporcional anterior como alternativa segura.
+- Añade pruebas para asignación por párrafos y fallback estructural.
+
 ## v0.37.0
 - Mejora la exportación EPUB traducida: aplica la traducción sobre los nodos de texto del XHTML original, en vez de reconstruir el cuerpo como párrafos nuevos.
 - Conserva la estructura y atributos de enlaces, imágenes, encabezados, párrafos, notas, identificadores y elementos en línea; también mantiene la posición original de los recursos dentro del capítulo.
