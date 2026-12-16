@@ -1,5 +1,11 @@
 # KronosRead
 
+## v0.37.0
+- Mejora la exportación EPUB traducida: aplica la traducción sobre los nodos de texto del XHTML original, en vez de reconstruir el cuerpo como párrafos nuevos.
+- Conserva la estructura y atributos de enlaces, imágenes, encabezados, párrafos, notas, identificadores y elementos en línea; también mantiene la posición original de los recursos dentro del capítulo.
+- La traducción de un capítulo completo se distribuye proporcionalmente entre sus nodos de texto. Se conserva el marcado, pero la correspondencia exacta de cada palabra con negritas/cursivas no está garantizada.
+- Añade una prueba de exportación EPUB que verifica enlaces, imágenes, elementos de formato, IDs y actualización del idioma.
+
 ## v0.36.0
 - Mejora la segmentación de textos largos para ML Kit: prioriza párrafos, finales de frase y límites entre palabras.
 - Conserva todos los espacios y saltos originales al unir los resultados; evita cortar pares sustitutos Unicode/emojis.

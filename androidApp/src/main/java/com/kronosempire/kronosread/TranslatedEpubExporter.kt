@@ -157,14 +157,10 @@ object TranslatedEpubExporter {
         val document = Jsoup.parse(bytes.toString(Charsets.UTF_8), "", Parser.xmlParser())
         val body = document.getElementsByTag("body").firstOrNull()
             ?: error("Un capítulo XHTML no contiene body.")
-        // Preserve embedded images; all other chapter resources remain untouched in the archive.
-        val images = body.getElementsByTag("img").map { it.clone() }
-        body.empty()
-        translation.trim().split(Regex("\\n\\s*\\n+"))
-            .map { it.replace(Regex("\\s*\\n\\s*"), " ").trim() }
-            .filter { it.isNotBlank() }
-            .forEach { paragraph -> body.appendElement("p").text(paragraph) }
-        images.forEach(body::appendChild)
+        // Keep the original XHTML tree and distribute translated text across its
+        // existing text nodes. Links, inline formatting, image positions, IDs,
+        // footnotes and navigation anchors therefore remain in their source locations.
+        EpubMarkupPreserver.applyTranslation(body, translation)
         document.outputSettings()
             .syntax(Document.OutputSettings.Syntax.xml)
             .escapeMode(org.jsoup.nodes.Entities.EscapeMode.xhtml)
