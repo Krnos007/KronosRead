@@ -93,6 +93,7 @@ internal object FilterRuleExchangeCodec {
         val duplicates = mutableListOf<String>()
         val invalid = mutableListOf<String>()
         val fingerprints = existing.mapTo(mutableSetOf(), ::fingerprint)
+        val ids = existing.mapTo(mutableSetOf()) { it.id }
         rules.forEachIndexed { index, rule ->
             val error = runCatching {
                 require(rule.id.isNotBlank() && rule.id.length <= 100 && !rule.id.contains('.')) { "ID inválido." }
@@ -105,9 +106,10 @@ internal object FilterRuleExchangeCodec {
             }.exceptionOrNull()
             if (error != null) {
                 invalid += "Regla ${index + 1} (${rule.name.ifBlank { "sin nombre" }}): ${error.message}"
-            } else if (!fingerprints.add(fingerprint(rule))) {
+            } else if (rule.id in ids || !fingerprints.add(fingerprint(rule))) {
                 duplicates += rule.name
             } else {
+                ids += rule.id
                 accepted += rule
             }
         }
