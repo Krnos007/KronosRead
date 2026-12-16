@@ -1284,7 +1284,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         Checkbox(checked = filterRuleForCurrentBook, onCheckedChange = { filterRuleForCurrentBook = it })
                                         Text(if (filterRuleForCurrentBook) "Solo este libro" else "Global (todos los libros)")
                                     }
-                                    Button(enabled = filterRuleName.isNotBlank() && filterPattern.isNotBlank(), onClick = {
+                                    Button(enabled = filterRuleName.isNotBlank() && filterPattern.isNotBlank() && (!filterRuleForCurrentBook || selected != null), onClick = {
                                         val rule = ContextualFilterRule(
                                             id = UUID.randomUUID().toString().replace("-", ""),
                                             name = filterRuleName.trim(),
