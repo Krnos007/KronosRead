@@ -14,6 +14,66 @@ import java.util.zip.ZipOutputStream
 internal data class WebChapter(val title: String, val sourceUrl: String, val text: String)
 
 internal class WebBookImporter {
+    suspend fun discoverChapterUrls(
+        siteUrl: String,
+        firstChapterUrl: String,
+        maxChapters: Int = 100,
+        onProgress: (String) -> Unit = {},
+    ): List<String> = withContext(Dispatchers.IO) {
+        val site = java.net.URI(siteUrl.trim())
+        val first = java.net.URI(firstChapterUrl.trim())
+        require(site.scheme.equals("https", true) && first.scheme.equals("https", true)) {
+            "La web y el primer capítulo deben usar HTTPS."
+        }
+        require(!site.host.isNullOrBlank() && site.host.equals(first.host, true)) {
+            "El primer capítulo debe pertenecer al mismo sitio web."
+        }
+        require(maxChapters in 1..200) { "El límite debe estar entre 1 y 200 capítulos." }
+
+        val found = linkedSetOf<String>()
+        var current = firstChapterUrl.trim()
+        while (found.size < maxChapters && found.add(current)) {
+            onProgress("Analizando capítulo ${found.size}…")
+            val page = Jsoup.connect(current)
+                .userAgent("KronosRead/0.8.0 (Android reader)")
+                .timeout(20_000)
+                .maxBodySize(5 * 1024 * 1024)
+                .followRedirects(true)
+                .get()
+            val links = page.select("a[href]")
+            val next = links.firstOrNull { link ->
+                val rel = link.attr("rel").lowercase().split(Regex("\\s+"))
+                rel.contains("next") && !rel.contains("prev")
+            } ?: links.firstOrNull { link ->
+                val label = (link.text() + " " + link.attr("aria-label") + " " + link.attr("title")).lowercase()
+                Regex("^(next|siguiente|cap[ií]tulo siguiente|chapter next|›|»|→)$").containsMatchIn(label.trim()) ||
+                    Regex("(next chapter|siguiente cap[ií]tulo)").containsMatchIn(label)
+            } ?: break
+
+            val candidate = runCatching { java.net.URI(current).resolve(next.attr("href")).normalize() }.getOrNull() ?: break
+            val candidateUrl = candidate.toString().substringBefore("#")
+            if (!candidate.scheme.equals("https", true) ||
+                !candidate.host.equals(site.host, true) ||
+                candidateUrl in found
+            ) break
+            current = candidateUrl
+        }
+        require(found.isNotEmpty()) { "No se pudo detectar el primer capítulo." }
+        found.toList()
+    }
+
+    suspend fun downloadFromStart(
+        title: String,
+        siteUrl: String,
+        firstChapterUrl: String,
+        cssSelector: String,
+        destination: File,
+        onProgress: (String) -> Unit,
+    ): File {
+        val urls = discoverChapterUrls(siteUrl, firstChapterUrl, onProgress = onProgress)
+        return downloadAsEpub(title, urls, cssSelector, destination, onProgress)
+    }
+
     suspend fun downloadAsEpub(
         title: String,
         rawUrls: List<String>,
