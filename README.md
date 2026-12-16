@@ -1,5 +1,9 @@
 # KronosRead
 
+## v0.31.0
+- Resalta en el lector la palabra o fragmento que el motor TTS está pronunciando, cuando la voz instalada informa sus rangos de texto.
+- El resaltado se limpia al detener o completar la narración; no requiere conexión ni descarga recursos.
+
 ## v0.30.0
 - Conserva entre sesiones la velocidad y el tono elegidos para la lectura en voz alta.
 - Recupera los valores guardados al iniciar, limitándolos a los rangos admitidos por el motor de Android.
