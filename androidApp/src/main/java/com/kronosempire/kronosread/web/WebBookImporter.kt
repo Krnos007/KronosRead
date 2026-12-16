@@ -13,6 +13,10 @@ import java.util.zip.ZipOutputStream
 
 internal data class WebChapter(val title: String, val sourceUrl: String, val text: String)
 
+/** Returns only selected chapter URLs while preserving the discovered reading order. */
+internal fun orderedSelectedChapterUrls(discovered: List<String>, selected: Set<String>): List<String> =
+    discovered.filter { it in selected }
+
 internal fun extractChapterText(
     document: org.jsoup.nodes.Document,
     selector: String,
