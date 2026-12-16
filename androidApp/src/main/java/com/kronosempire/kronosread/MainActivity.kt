@@ -1001,7 +1001,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                                 label = { Text("Destino (es)") },
-                                enabled = !isTranslating
+                                enabled = !isTranslating && !exportingTranslatedEpub
                             )
                         }
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
