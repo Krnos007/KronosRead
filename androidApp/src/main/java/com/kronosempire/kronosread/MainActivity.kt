@@ -984,7 +984,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                             webImportStatus = "Descargando capítulos…"
                                             try {
                                                 val target = File(context.filesDir, "library/web-${UUID.randomUUID()}.epub")
-                                                val chaptersToDownload = detectedWebUrls.filter { it in selectedWebUrls }
+                                                val chaptersToDownload = orderedSelectedChapterUrls(detectedWebUrls, selectedWebUrls)
                                                 val saved = WebBookImporter().downloadAsEpub(webBookTitle, chaptersToDownload, webCssSelector, target, onProgress = { message ->
                                                     scope.launch { webImportStatus = message }
                                                 }, selectorMode = webSelectorMode, profile = activeWebProfile)
