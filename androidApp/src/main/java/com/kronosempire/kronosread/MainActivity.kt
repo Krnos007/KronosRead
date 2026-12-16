@@ -250,6 +250,12 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         }
     }
 
+    val readerSpeechText = remember(content, activeFoldFragments) {
+        activeFoldFragments.fold(content) { text, fragment ->
+            text.replace(fragment.marker, fragment.originalText)
+        }
+    }
+
     var filterRuleError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(speechRange, isSpeaking, readerTextLayout) {
@@ -1230,7 +1236,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                                         enabled = speechReady && readerAnnotatedText.text.isNotBlank() && !isSpeaking,
                                         onClick = {
                                             speechError = null
-                                            speechController.speak(readerAnnotatedText.text, sourceLanguage)
+                                            speechController.speak(readerSpeechText, sourceLanguage)
                                         }
                                     ) { Text(if (speechPosition > 0 && speechPosition < content.length) "Reiniciar" else "Leer") }
                                     OutlinedButton(enabled = isSpeaking, onClick = { speechController.pause() }) { Text("Pausar") }
