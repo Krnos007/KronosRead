@@ -60,6 +60,13 @@ KronosRead es un lector Android gratuito y offline-first.
 - Incluye archivos originales y un manifiesto JSON con metadatos, progreso y marcadores.
 - Si falta un archivo original, la exportación falla para evitar una copia incompleta. La restauración desde ZIP queda pendiente.
 
+## Extracción y apertura de documentos (v0.25.0)
+
+- EPUB, DOCX y TXT se extraen en segundo plano antes de mostrar el lector.
+- Los PDF con capa de texto se convierten a texto plano mediante extracción local con PDFBox Android.
+- Los PDF escaneados o sin capa de texto conservan el visor visual; se informa que requieren OCR para convertirse a texto.
+- Se muestra un indicador mientras se prepara el contenido y errores legibles si no se puede extraer.
+
 ## Limitaciones conocidas
 
 - EPUB se presenta como texto extraído; no conserva maquetación CSS, imágenes, tipografías incrustadas ni navegación avanzada del índice.
