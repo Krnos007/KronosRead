@@ -1,5 +1,13 @@
 # KronosRead
 
+## v0.46.0
+- Añade OCR local para PDF escaneados con el modelo latino integrado de ML Kit.
+- El usuario inicia el reconocimiento manualmente; no se ejecuta automáticamente al abrir el PDF.
+- Procesa página a página, hasta 250 páginas por operación y limita el resultado a 10 millones de caracteres.
+- Guarda el texto reconocido en caché privada por SHA-256 del PDF para próximas aperturas sin conexión.
+- El PDF original no se modifica. El OCR latino no garantiza reconocimiento de escrituras no latinas.
+
+
 ## v0.45.0
 - Añade la acción contextual Atenuar para conservar texto coincidente con estilo visual discreto.
 - El texto atenuado se conserva completo para lectura TTS.
