@@ -4,6 +4,7 @@ internal enum class FilterAction {
     REMOVE,
     REPLACE,
     FOLD,
+    DIM,
 }
 
 internal data class ContextualFilterRule(
@@ -23,6 +24,7 @@ internal data class FoldedFragment(
     val marker: String,
     val category: String,
     val originalText: String,
+    val dimmed: Boolean = false,
 )
 
 internal data class ContextualFilterPreview(
@@ -60,11 +62,11 @@ internal object ContextualFilterEngine {
             result = when (rule.action) {
                 FilterAction.REMOVE -> regex.replace(result, "")
                 FilterAction.REPLACE -> regex.replace(result, rule.replacement)
-                FilterAction.FOLD -> regex.replace(result) { match ->
+                FilterAction.FOLD, FilterAction.DIM -> regex.replace(result) { match ->
                     val id = rule.id + "-" + foldIndex++
-                    val category = rule.category.ifBlank { "fragmento oculto" }
+                    val category = rule.category.ifBlank { if (rule.action == FilterAction.DIM) "texto atenuado" else "fragmento oculto" }
                     val marker = "[[_KR_FOLD_" + id + "_]]"
-                    foldedFragments += FoldedFragment(id, marker, category, match.value)
+                    foldedFragments += FoldedFragment(id, marker, category, match.value, dimmed = rule.action == FilterAction.DIM)
                     marker
                 }
             }
