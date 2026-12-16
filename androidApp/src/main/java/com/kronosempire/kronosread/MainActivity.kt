@@ -92,6 +92,8 @@ private suspend fun extractBookContent(context: Context, file: File): LoadedBook
 private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsumed: () -> Unit) {
     val dao = remember { KronosReadDatabase.getInstance(context).kronosReadDao() }
     val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    var showAbout by remember { mutableStateOf(false) }
     var books by remember { mutableStateOf(emptyList<DocumentEntity>()) }
     var selected by remember { mutableStateOf<DocumentEntity?>(null) }
     var content by remember { mutableStateOf("") }
@@ -200,6 +202,21 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         speechError = null
     }
     LaunchedEffect(incomingUri) { if (incomingUri != null) pendingIncoming = incomingUri }
+    fun openBook(book: DocumentEntity) {
+        scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
+        selected = book
+        scope.launch {
+            isLoadingContent = true
+            contentLoadError = null
+            content = ""
+            val loaded = runCatching { extractBookContent(context, File(book.localPath)) }
+            readerTextLayout = null
+            loaded.onSuccess { content = it.text; epubChapters = it.chapters; pdfUseVisualReader = it.usePdfRenderer }
+            loaded.onFailure { contentLoadError = it.message ?: "No se pudo extraer el texto del documento."; epubChapters = emptyList(); pdfUseVisualReader = false }
+            isLoadingContent = false
+        }
+    }
+    val lastReadBook = books.filter { it.lastOpenedAt > 0L }.maxByOrNull { it.lastOpenedAt }
     val visibleBooks = remember(books, libraryFilter, libraryQuery, sortMode, favoritesOnly, statusFilter, collectionFilter) {
         val filtered = books.filter { book ->
             val extension = book.localPath.substringAfterLast('.', "").uppercase()
@@ -429,9 +446,38 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
         )
     }
     MaterialTheme(colorScheme = appColors) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = selected == null && !immersiveMode,
+            drawerContent = {
+                ModalDrawerSheet {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("KronosRead", style = MaterialTheme.typography.headlineSmall)
+                        Text("Kronos Empire · Lector offline", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    HorizontalDivider()
+                    NavigationDrawerItem(label = { Text("Mi biblioteca") }, selected = selected == null && !showWebImport,
+                        onClick = { scope.launch { drawerState.close() }; selected = null; showWebImport = false },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
+                    NavigationDrawerItem(label = { Text("Importar desde la web") }, selected = selected == null && showWebImport,
+                        onClick = { scope.launch { drawerState.close() }; selected = null; showWebImport = true },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
+                    NavigationDrawerItem(label = { Text("Copia de seguridad") }, selected = false,
+                        onClick = { scope.launch { drawerState.close() }; backupLauncher.launch("KronosRead-copia-" + System.currentTimeMillis() + ".zip") },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
+                    NavigationDrawerItem(label = { Text("Apariencia y lectura") }, selected = false,
+                        onClick = { scope.launch { drawerState.close() }; themeMenuOpen = true },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
+                    NavigationDrawerItem(label = { Text("Acerca de KronosRead") }, selected = false,
+                        onClick = { scope.launch { drawerState.close() }; showAbout = true },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding))
+                }
+            }
+        ) {
         Scaffold(
             topBar = {
                 if (selected == null || !immersiveMode) TopAppBar(
+                    navigationIcon = { if (!immersiveMode) TextButton(onClick = { scope.launch { drawerState.open() } }) { Text("☰") } },
                     title = {
                         Column {
                             Text(selected?.title ?: "KronosRead", style = MaterialTheme.typography.titleLarge, maxLines = 1)
@@ -469,8 +515,13 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Lee a tu ritmo", style = MaterialTheme.typography.headlineSmall)
                         Text("Tus libros, siempre a mano y disponibles sin conexión.", style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { showWebImport = !showWebImport }) {
-                            Text(if (showWebImport) "Cerrar importación web" else "Importar desde la web")
+                        if (lastReadBook != null && !showWebImport) {
+                            OutlinedButton(onClick = { openBook(lastReadBook) }, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text("Continuar leyendo", style = MaterialTheme.typography.labelMedium)
+                                    Text(lastReadBook.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                }
+                            }
                         }
                         if (showWebImport) {
                             Card(Modifier.fillMaxWidth()) {
@@ -534,7 +585,6 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                             Text("Mi biblioteca", style = MaterialTheme.typography.titleLarge)
                             Text("${books.size} libros", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
-                        OutlinedButton(onClick = { backupLauncher.launch("KronosRead-copia-${System.currentTimeMillis()}.zip") }, modifier = Modifier.fillMaxWidth()) { Text("Exportar copia de seguridad") }
                         if (backupStatus != null) Text(backupStatus.orEmpty(), style = MaterialTheme.typography.bodySmall)
                         if (backupError != null) Text(backupError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         Text("${books.count { it.localPath.substringAfterLast('.', "").equals("epub", true) }} EPUB  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("pdf", true) }} PDF  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("txt", true) }} TXT  ·  ${books.count { it.localPath.substringAfterLast('.', "").equals("docx", true) }} DOCX", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -579,27 +629,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         if (!gridMode) {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(visibleBooks, key = { it.id }) { book ->
-                                    LibraryBookCard(book, onOpen = {
-                                        scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
-                                        selected = book
-                                        scope.launch {
-                                            isLoadingContent = true
-                                            contentLoadError = null
-                                            content = ""
-                                            val loaded = runCatching { extractBookContent(context, File(book.localPath)) }
-                                            readerTextLayout = null
-                                            loaded.onSuccess {
-                                                content = it.text
-                                                epubChapters = it.chapters
-                                                pdfUseVisualReader = it.usePdfRenderer
-                                            }.onFailure {
-                                                contentLoadError = it.message ?: "No se pudo extraer el texto del documento."
-                                                epubChapters = emptyList()
-                                                pdfUseVisualReader = false
-                                            }
-                                            isLoadingContent = false
-                                        }
-                                    }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
+                                    LibraryBookCard(book, onOpen = { openBook(book) }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
                                         onCollection = { editingBook = book; editCollection = book.collectionName },
                                         onEditMetadata = { editingMetadataBook = book; editBookTitle = book.title; editBookAuthor = book.author }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
@@ -608,27 +638,7 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                         } else {
                             LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(visibleBooks, key = { it.id }) { book ->
-                                    LibraryBookCard(book, onOpen = {
-                                        scope.launch { dao.updateDocument(book.copy(lastOpenedAt = System.currentTimeMillis(), readingStatus = if (book.readingStatus == "Pendiente") "Leyendo" else book.readingStatus)) }
-                                        selected = book
-                                        scope.launch {
-                                            isLoadingContent = true
-                                            contentLoadError = null
-                                            content = ""
-                                            val loaded = runCatching { extractBookContent(context, File(book.localPath)) }
-                                            readerTextLayout = null
-                                            loaded.onSuccess {
-                                                content = it.text
-                                                epubChapters = it.chapters
-                                                pdfUseVisualReader = it.usePdfRenderer
-                                            }.onFailure {
-                                                contentLoadError = it.message ?: "No se pudo extraer el texto del documento."
-                                                epubChapters = emptyList()
-                                                pdfUseVisualReader = false
-                                            }
-                                            isLoadingContent = false
-                                        }
-                                    }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
+                                    LibraryBookCard(book, onOpen = { openBook(book) }, onFavorite = { scope.launch { dao.updateDocument(book.copy(isFavorite = !book.isFavorite)) } },
                                         onStatus = { status -> scope.launch { dao.updateDocument(book.copy(readingStatus = status)) } },
                                         onCollection = { editingBook = book; editCollection = book.collectionName }, onEditMetadata = { editingMetadataBook = book; editBookTitle = book.title; editBookAuthor = book.author }, onRemove = { scope.launch { dao.deleteBookmarks(book.id); dao.deleteProgress(book.id); dao.deleteDocument(book.id); withContext(Dispatchers.IO) { File(book.localPath).delete() } } })
                                 }
@@ -995,6 +1005,15 @@ private fun KronosReadApp(context: Context, incomingUri: Uri?, onIncomingConsume
                     }
                 }
             }
+        }
+        }
+        if (showAbout) {
+            AlertDialog(
+                onDismissRequest = { showAbout = false },
+                title = { Text("KronosRead") },
+                text = { Text("Un lector de libros de Kronos Empire. Biblioteca local y herramientas de lectura diseñadas para funcionar sin conexión cuando sus recursos estén disponibles. Versión 0.27.0.") },
+                confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Cerrar") } }
+            )
         }
     }
 }
