@@ -42,6 +42,7 @@ import com.kronosempire.kronosread.data.*
 import com.kronosempire.kronosread.translation.CachedTranslationProvider
 import com.kronosempire.kronosread.speech.AndroidSpeechController
 import com.kronosempire.kronosread.web.WebBookImporter
+import com.kronosempire.kronosread.web.orderedSelectedChapterUrls
 import com.kronosempire.kronosread.web.WebSiteProfile
 import com.kronosempire.kronosread.web.WebSiteProfileStore
 import com.kronosempire.kronosread.processing.TextProcessingEngine
