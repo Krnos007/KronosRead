@@ -6,10 +6,19 @@ import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+
+/** Exponential backoff for a failed web request; attempt numbers start at one. */
+internal fun webRetryDelayMillis(failedAttempt: Int, baseMillis: Long = 1_000L, maxMillis: Long = 8_000L): Long {
+    require(failedAttempt >= 1) { "El intento debe comenzar en uno." }
+    require(baseMillis >= 0L && maxMillis >= 0L) { "Los intervalos no pueden ser negativos." }
+    val multiplier = 1L shl (failedAttempt - 1).coerceAtMost(20)
+    return (baseMillis * multiplier).coerceAtMost(maxMillis)
+}
 
 internal data class WebChapter(val title: String, val sourceUrl: String, val text: String)
 
@@ -88,12 +97,7 @@ internal class WebBookImporter {
         var current = firstChapterUrl.trim()
         while (found.size < maxChapters && found.add(current)) {
             onProgress("Analizando capítulo ${found.size}…")
-            val page = Jsoup.connect(current)
-                .userAgent("KronosRead/0.8.0 (Android reader)")
-                .timeout(20_000)
-                .maxBodySize(5 * 1024 * 1024)
-                .followRedirects(false)
-                .get()
+            val page = connectWithRetry(current, followRedirects = false)
             val preferred = profile?.nextChapterSelector?.takeIf(String::isNotBlank)
                 ?.let { runCatching { page.select(it).first() }.getOrNull() }
             val links = page.select("a[href]")
@@ -151,12 +155,7 @@ internal class WebBookImporter {
                 "Por seguridad, solo se permiten direcciones HTTPS: $url"
             }
             onProgress("Descargando ${index + 1}/${urls.size}: $url")
-            val document = Jsoup.connect(url)
-                .userAgent("KronosRead/0.7.0 (Android reader)")
-                .timeout(20_000)
-                .maxBodySize(5 * 1024 * 1024)
-                .followRedirects(true)
-                .get()
+            val document = connectWithRetry(url, followRedirects = true)
 
             val activeSelector = profile?.contentSelector?.takeIf(String::isNotBlank) ?: selector
             val activeMode = profile?.selectorMode?.takeIf(String::isNotBlank) ?: selectorMode
@@ -176,6 +175,24 @@ internal class WebBookImporter {
         destination.parentFile?.mkdirs()
         writeEpub(title.ifBlank { chapters.first().title }, chapters, destination)
         destination
+    }
+
+    private suspend fun connectWithRetry(url: String, followRedirects: Boolean): org.jsoup.nodes.Document {
+        var lastError: IOException? = null
+        for (attempt in 1..3) {
+            try {
+                return Jsoup.connect(url)
+                    .userAgent("KronosRead/0.51.0 (Android reader)")
+                    .timeout(20_000)
+                    .maxBodySize(5 * 1024 * 1024)
+                    .followRedirects(followRedirects)
+                    .get()
+            } catch (error: IOException) {
+                lastError = error
+                if (attempt < 3) delay(webRetryDelayMillis(attempt))
+            }
+        }
+        throw IOException("No se pudo descargar $url después de 3 intentos: ${lastError?.message}", lastError)
     }
 
     private fun writeEpub(bookTitle: String, chapters: List<WebChapter>, destination: File) {
