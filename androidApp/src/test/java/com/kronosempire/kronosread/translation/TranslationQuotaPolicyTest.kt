@@ -36,6 +36,31 @@ class TranslationQuotaPolicyTest {
     }
 
     @Test
+    fun waitsForInputTokensToLeaveTheRollingMinuteWindow() {
+        val result = TranslationQuotaEvaluator.evaluate(
+            TranslationQuotaPolicy(inputTokensPerMinute = 1_000L),
+            TranslationQuotaSnapshot(tokenUsage = listOf(
+                TranslationTokenUsage(10_000L, 700L),
+                TranslationTokenUsage(20_000L, 200L),
+            )),
+            nowMillis = 30_000L,
+            estimatedInputTokensForNextRequest = 200L,
+        )
+        assertEquals(TranslationQuotaDecision.Wait(40_000L), result)
+    }
+
+    @Test
+    fun rejectsSingleRequestLargerThanTokenQuota() {
+        val result = TranslationQuotaEvaluator.evaluate(
+            TranslationQuotaPolicy(inputTokensPerMinute = 1_000L),
+            TranslationQuotaSnapshot(),
+            nowMillis = 30_000L,
+            estimatedInputTokensForNextRequest = 1_001L,
+        )
+        assertEquals(TranslationQuotaDecision.RequestExceedsTokenLimit(1_001L, 1_000L), result)
+    }
+
+    @Test
     fun enforcesCustomMinimumInterval() {
         val result = TranslationQuotaEvaluator.evaluate(
             TranslationQuotaPolicy(minimumIntervalMillis = 4_000L),
