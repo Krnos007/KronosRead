@@ -74,6 +74,20 @@ class WebBookSelectorTest {
     }
 
     @Test
+    fun retryDelayUsesBoundedExponentialBackoff() {
+        assertEquals(1_000L, webRetryDelayMillis(1))
+        assertEquals(2_000L, webRetryDelayMillis(2))
+        assertEquals(4_000L, webRetryDelayMillis(3))
+        assertEquals(8_000L, webRetryDelayMillis(4))
+        assertEquals(8_000L, webRetryDelayMillis(8))
+    }
+
+    @Test
+    fun retryDelayRejectsInvalidAttemptNumber() {
+        assertThrows(IllegalArgumentException::class.java) { webRetryDelayMillis(0) }
+    }
+
+    @Test
     fun extractsChapterTitleWithConfiguredCssSelector() {
         val page = Jsoup.parse("<html><head><title>Nombre genérico</title></head><body><h2 class='chapter-title'>Capítulo especial</h2></body></html>")
         assertEquals("Capítulo especial", extractChapterTitle(page, ".chapter-title"))
