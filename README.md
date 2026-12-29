@@ -1,5 +1,18 @@
 # KronosRead
 
+## v0.53.0
+- Añade perfiles de cuota por proveedor/modelo, sin asumir límites universales.
+- Persiste localmente el consumo RPM/TPM/RPD por perfil y respeta el inicio y próximo reinicio diario proporcionados por cada proveedor.
+- Añade pruebas para persistencia entre sesiones, ventanas móviles, límites diarios y pausa mínima.
+- Actualiza metadatos Android a versionCode 55 / versionName 0.53.0.
+
+## v0.52.0
+- Añade evaluación de límites RPM/TPM/RPD y selección por capítulo actual, rango, capítulos elegidos, pendientes o fallidos.
+- La lógica de cuotas recibe el reinicio diario del proveedor; todavía no configura servicios remotos ni muestra una interfaz de cuotas.
+- La traducción continúa usando el proveedor local ML Kit hasta implementar los conectores remotos de forma independiente.
+
+# KronosRead
+
 ## v0.50.0
 - Añade administrador de capítulos para el importador web: selección individual, todos, ninguno e invertir selección.
 - Genera el EPUB solo con los capítulos seleccionados y conserva el orden de lectura detectado.
